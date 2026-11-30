@@ -7,6 +7,7 @@ import Trailer, { DURATION, SOURCES as TRAILER_SOURCES } from './Trailer'
 import { Clip, CLIPS, clipDuration } from './Clips'
 import { quizSfx } from './Quiz'
 import { theorySfx } from './Theory'
+import { drawsSfx } from './Draws'
 
 // window.__seek(t): render the frame at time t (seconds) — videos seeked,
 // DOM updated, two frames painted — then resolve. Driven by
@@ -23,7 +24,7 @@ function draw(t) {
 }
 
 window.__duration = clip ? clipDuration(CLIPS[clip]) : DURATION
-window.__sfx = !clip ? null : CLIPS[clip].quiz ? quizSfx(CLIPS[clip].quiz) : CLIPS[clip].theory ? theorySfx(CLIPS[clip].theory) : null // sound cues → clips.mjs
+window.__sfx = !clip ? null : CLIPS[clip].quiz ? quizSfx(CLIPS[clip].quiz) : CLIPS[clip].theory ? theorySfx(CLIPS[clip].theory) : CLIPS[clip].draws ? drawsSfx(CLIPS[clip].draws) : null // sound cues → clips.mjs
 window.__seek = async (t) => {
   current = t
   draw(t)

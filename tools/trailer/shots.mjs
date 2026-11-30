@@ -126,6 +126,49 @@ export const SANDBOX_SHOTS = {
     tail: 1200,
   },
 
+  // "World championship so far": the Petrov from the 2026 title match
+  // (1.e4 e5 2.Nf3 Nf6 3.Nxe5 d6 4.Nf3 Nxe4 5.d4 d5), then the Mischess
+  // version: Meteor on the black queen, black answers with Unstable on the
+  // white queen, two moves later — impact. Draws.jsx; 8×8, real position.
+  petrov: {
+    position: {
+      board: { rows: 8, cols: 8, blockedCells: [] },
+      white: army('white', 'Ke1 Qd1 Ra1 Rh1 Bc1 Bf1 Nb1 Nf3 Pa2 Pb2 Pc2 Pd4 Pf2 Pg2 Ph2'),
+      black: army('black', 'Ke8 Qd8 Ra8 Rh8 Bc8 Bf8 Nb8 Ne4 Pa7 Pb7 Pc7 Pd5 Pf7 Pg7 Ph7'),
+      cards: { white: ['meteor', 'freeze', 'shield'], black: ['unstable', 'barricade', 'smoke_screen'] },
+    },
+    async play(a) {
+      await a.sleep(1200) // still frame: the "draw" part
+      await a.card('meteor', 'd8', 1000) // white: meteor on the black queen
+      await a.move('h2', 'h3', 900)
+      await a.card('unstable', 'd1', 1400) // black: the white queen starts mutating
+      await a.move('h7', 'h6', 900)
+      await a.move('a2', 'a3', 900)
+      await a.move('a7', 'a6', 2600) // black's 2nd move → impact on d8
+    },
+    tail: 1500,
+  },
+
+  // Same Petrov, one card only (v2 after "too chaotic"): Meteor on the
+  // black queen, then quiet moves; black's 2nd move → impact on d8.
+  petrov2: {
+    position: {
+      board: { rows: 8, cols: 8, blockedCells: [] },
+      white: army('white', 'Ke1 Qd1 Ra1 Rh1 Bc1 Bf1 Nb1 Nf3 Pa2 Pb2 Pc2 Pd4 Pf2 Pg2 Ph2'),
+      black: army('black', 'Ke8 Qd8 Ra8 Rh8 Bc8 Bf8 Nb8 Ne4 Pa7 Pb7 Pc7 Pd5 Pf7 Pg7 Ph7'),
+      cards: { white: ['meteor', 'freeze', 'shield'], black: ['barricade', 'smoke_screen'] },
+    },
+    async play(a) {
+      await a.sleep(1200)
+      await a.card('meteor', 'd8', 1000)
+      await a.move('h2', 'h3', 1200)
+      await a.move('h7', 'h6', 1200) // black's 1st move
+      await a.move('a2', 'a3', 1200)
+      await a.move('a7', 'a6', 2800) // black's 2nd move → impact
+    },
+    tail: 1500,
+  },
+
   // Unstable: the enemy queen starts shape-shifting.
   unstable: {
     position: pos('Ke1 Qc1 Pa2 Pb2 Nb1', 'Kf6 Qd4 Ra6 Pe5 Pf5', { white: ['unstable', 'meteor', 'shield'] }),

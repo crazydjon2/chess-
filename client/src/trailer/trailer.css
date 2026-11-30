@@ -207,3 +207,21 @@
 .th-note small { display: block; margin-top: 8px; font-family: Georgia, serif; font-style: italic; font-weight: 700; font-size: 19px;
   text-transform: none; color: #CDB8AA; -webkit-text-stroke: 2px #16141F; text-shadow: 0 3px 0 #16141F; }
 .th-serif { font-style: normal; text-transform: none; }
+/* "world championship so far:" (Draws.jsx) */
+.dr-draw { color: #E9E2D8; }
+.dr-draw { font-family: 'Arial Black', Arial, sans-serif; letter-spacing: -0.02em; }
+.dr-note { font-size: 24px; }
+/* Draws.jsx v2 */
+.dr-draw { position: absolute; z-index: 6; left: 50%; text-align: center; font-weight: 900; font-size: 58px; line-height: 1; color: #E9E2D8;
+  font-family: 'Unbounded', sans-serif; letter-spacing: 0.02em;
+  -webkit-text-stroke: 3px #16141F; paint-order: stroke fill; text-shadow: 0 6px 0 #16141F, 0 0 30px rgba(0,0,0,0.45); }
+.dr-draw small { display: block; font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; color: #CFC6C0; -webkit-text-stroke: 2px #16141F; margin-bottom: 4px; }
+.dr-meteor { position: absolute; z-index: 5; filter: drop-shadow(0 6px 0 #16141F) drop-shadow(0 0 18px rgba(255,120,50,0.8)); }
+.dr-meteor .card-icon { box-shadow: 0 0 0 3px #16141F; }
+.dr-count { position: absolute; z-index: 6; display: flex; align-items: baseline; gap: 6px; padding: 6px 14px 8px; border-radius: 16px;
+  background: #FF4A3D; border: 3px solid #16141F; box-shadow: 0 5px 0 #16141F; color: #FFF6E8; font-weight: 900; white-space: nowrap; }
+.dr-count b { font-size: 40px; line-height: 1; -webkit-text-stroke: 2px #16141F; paint-order: stroke fill; }
+.dr-count span { font-size: 18px; text-transform: uppercase; }
+.dr-rewind { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.dr-rewind b { position: absolute; right: 22px; top: 230px; font-size: 40px; color: #FFF6E8; -webkit-text-stroke: 2px #16141F; paint-order: stroke fill; text-shadow: 0 3px 0 #16141F; }
+.dr-rewind i { position: absolute; left: 0; right: 0; height: 6px; background: rgba(255,255,255,0.35); mix-blend-mode: screen; }
