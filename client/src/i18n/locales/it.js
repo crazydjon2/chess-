@@ -391,7 +391,6 @@ export default {
   'daily.coins': "monete",
   'daily.moves': "mosse",
   'daily.score': "punteggio",
-  'daily.scoreRule': "Meno punti, più in alto in classifica. Gioca quante volte vuoi.",
   'daily.board': "Scacchiera",
   'daily.enemy': "Nemico",
   'daily.budget': "Budget",

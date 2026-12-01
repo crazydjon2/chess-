@@ -391,7 +391,6 @@ export default {
   'daily.coins': "金币",
   'daily.moves': "步数",
   'daily.score': "得分",
-  'daily.scoreRule': "分数越低，排名越高。想玩几次都行。",
   'daily.board': "棋盘",
   'daily.enemy': "敌人",
   'daily.budget': "预算",

@@ -391,7 +391,6 @@ export default {
   'daily.coins': "コイン",
   'daily.moves': "手数",
   'daily.score': "スコア",
-  'daily.scoreRule': "ポイントが少ないほど上位。何度でも挑戦OK。",
   'daily.board': "盤",
   'daily.enemy': "敵",
   'daily.budget': "予算",

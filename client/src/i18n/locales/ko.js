@@ -391,7 +391,6 @@ export default {
   'daily.coins': "코인",
   'daily.moves': "수",
   'daily.score': "점수",
-  'daily.scoreRule': "점수가 낮을수록 순위가 높아요. 몇 번이든 도전하세요.",
   'daily.board': "보드",
   'daily.enemy': "적",
   'daily.budget': "예산",

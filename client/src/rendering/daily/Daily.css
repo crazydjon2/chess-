@@ -335,6 +335,8 @@
   box-shadow: 0 2px 0 var(--c-accent-depth);
 }
 .dl-me-none { font-weight: 700; color: var(--c-text-dim); }
+.dl-me-side { display: inline-flex; align-items: center; gap: 8px; }
+.dl-me-share { min-height: 32px; padding: 4px 12px; font-size: 13px; }
 .dl-standing-load { padding: 30px; text-align: center; color: var(--c-text-dim); font-weight: 600; }
 
 @media (max-width: 420px) {

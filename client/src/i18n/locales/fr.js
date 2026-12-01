@@ -391,7 +391,6 @@ export default {
   'daily.coins': "pièces",
   'daily.moves': "coups",
   'daily.score': "score",
-  'daily.scoreRule': "Moins de points, plus haut au classement. Rejoue autant que tu veux.",
   'daily.board': "Plateau",
   'daily.enemy': "Ennemi",
   'daily.budget': "Budget",

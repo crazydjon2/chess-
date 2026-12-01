@@ -391,7 +391,6 @@ export default {
   'daily.coins': "jeton",
   'daily.moves': "hamle",
   'daily.score': "skor",
-  'daily.scoreRule': "Daha az puan, daha üst sıra. İstediğin kadar oyna.",
   'daily.board': "Tahta",
   'daily.enemy': "Düşman",
   'daily.budget': "Bütçe",

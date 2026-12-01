@@ -393,7 +393,6 @@ export default {
   'daily.coins': "монеты",
   'daily.moves': "ходы",
   'daily.score': "счёт",
-  'daily.scoreRule': "Чем меньше очков, тем выше в таблице. Попыток — сколько хочешь.",
   'daily.board': "Доска",
   'daily.enemy': "Враг",
   'daily.budget': "Бюджет",

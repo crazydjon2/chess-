@@ -355,6 +355,25 @@ async function shareText(text) {
   try { await navigator.clipboard.writeText(text); return 'copied' } catch { return null }
 }
 
+// The share line for day #number: my best if I have one, else an invite.
+// The day number goes into the link so every day is a new URL for
+// messengers — they cache link previews per URL.
+async function shareDaily(number, me) {
+  const line = me?.best != null
+    ? t('daily.shareText', { n: number, score: me.best, spent: me.spent, moves: me.moves })
+    : t('daily.shareInvite', { n: number })
+  track('daily_share')
+  return shareText(`${line}\n${DAILY_URL}?d=${number}&utm_source=daily_share`)
+}
+
+function ShareButton({ number, me, where, className = 'ui-btn' }) {
+  const [copied, setCopied] = useState(false)
+  async function onClick() {
+    if (await shareDaily(number, me) === 'copied') setCopied(true)
+  }
+  return <button className={className} onClick={onClick} data-testid={`daily-share-${where}`}>{copied ? t('daily.copied') : t('daily.share')}</button>
+}
+
 // Today's leaderboard: top 10, plus my own row underneath when I'm lower.
 // Ranks 1–3 get medal colors; names ellipsize, numbers keep their width.
 export function DailyTable({ board }) {
@@ -407,7 +426,10 @@ function Standing({ data, onPick }) {
         {me?.best != null ? (
           <>
             <span className="dl-me-score"><b>{me.best}</b>{t('daily.capPoints')}</span>
-            <span className="dl-me-rank">{t('daily.rank', { rank: me.rank, n: b.finishers })}</span>
+            <span className="dl-me-side">
+              <span className="dl-me-rank">{t('daily.rank', { rank: me.rank, n: b.finishers })}</span>
+              <ShareButton number={b.number} me={me} where="standing" className="ui-btn dl-me-share" />
+            </span>
           </>
         ) : (
           <span className="dl-me-none">{t(me?.attempts ? 'daily.notCleared' : isToday ? 'daily.notPlayed' : 'daily.notPlayedDay')}</span>
@@ -487,7 +509,6 @@ export const DAILY_URL = 'https://mischess.com/daily'
 // place, today's top, the streak week, countdown to the next day.
 export function DailyResult({ spec, result, onAgain, onMenu }) {
   const [data, setData] = useState(null)
-  const [shared, setShared] = useState(null)
   useEffect(() => {
     let alive = true
     fetchDaily(spec.id).then(d => { if (alive) setData(d) }).catch(() => {})
@@ -498,15 +519,6 @@ export function DailyResult({ spec, result, onAgain, onMenu }) {
   const me = b?.me
   const won = result.won
   const isBest = won && me?.best === result.score
-
-  async function share() {
-    const line = me?.best != null
-      ? t('daily.shareText', { n: spec.number, score: me.best, spent: me.spent, moves: me.moves })
-      : t('daily.shareInvite', { n: spec.number })
-    track('daily_share')
-    const r = await shareText(`${line}\n${DAILY_URL}?utm_source=daily_share`)
-    if (r === 'copied') setShared(true)
-  }
 
   return (
     <Overlay sheet={false}>
@@ -545,7 +557,7 @@ export function DailyResult({ spec, result, onAgain, onMenu }) {
         <div className="dl-foot">
           <div className="dl-actions">
             <button className="ui-btn" onClick={onMenu}>{t('online.toMenu')}</button>
-            <button className="ui-btn" onClick={share} data-testid="daily-share">{shared ? t('daily.copied') : t('daily.share')}</button>
+            <ShareButton number={spec.number} me={me} where="result" />
             <button className="ui-btn primary" onClick={onAgain} data-testid="daily-again">{t('daily.again')}</button>
           </div>
           {left != null && (
