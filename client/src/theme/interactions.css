@@ -29,6 +29,7 @@
   /* Each icon says what it does */
   .ui-btn:hover .ic-settings { transform: rotate(90deg); }
   .ui-btn:hover .ic-back { transform: translateX(-3px); }
+  .ui-btn:hover .ic-forward { transform: translateX(3px); }
   .ui-btn:hover .ic-exit { transform: translateX(3px); }
   .ui-btn:hover .ic-close { transform: rotate(90deg) scale(1.1); }
   .ui-btn:hover .ic-refresh { transform: rotate(-180deg); }

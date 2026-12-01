@@ -7,6 +7,7 @@ import { pickBoardPattern } from '../client/src/game/boardPatterns.js'
 import { buildPlacementPieces } from '../client/src/game/placementEngine.js'
 import { createDraftRoundState } from '../client/src/game/initialState.js'
 import { TIME_LIMIT_BY_ROUND, TIME_INCREMENT_BY_ROUND } from '../client/src/game/draftPools.js'
+import { createDailyDraft, createDailyBattle, dailyScore } from '../client/src/game/daily.js'
 
 const ROUNDS_TO_WIN  = 2
 const MAX_POOL_ROUND = 3   // round 4+ (draw-extended matches) reuse round 3's tier
@@ -39,6 +40,21 @@ export function startRound(scores, roundNumber, firstColor) {
 
 export function createMatch() {
   return startRound({ white: 0, black: 0 }, 1, 'white')
+}
+
+// Daily challenge (see client/src/game/daily.js): a single round on the
+// day's board, the enemy army already standing, no clocks.
+export function createDailyMatch(spec, now = Date.now()) {
+  return {
+    scores: { white: 0, black: 0 },
+    round: 1,
+    daily: spec,
+    boardPattern: spec.board,
+    draft: createDailyDraft(spec, now),
+    phase: 'draft',
+    gameState: null,
+    lastRoundResult: null,
+  }
 }
 
 // Recruit done (both sides finished or out of time/money) -> the armies
@@ -97,6 +113,9 @@ export function tryDraftDone(match, color, now = Date.now()) {
 }
 
 function startBattle(match) {
+  if (match.daily) {
+    return { ...match, phase: 'battle', gameState: createDailyBattle(match.daily, match.draft), battleStartedAt: Date.now() }
+  }
   const whitePieces = buildPlacementPieces('white', match.draft.placed.white)
   const blackPieces = buildPlacementPieces('black', match.draft.placed.black)
   const whiteCardIds = match.draft.picks.white.cards
@@ -152,6 +171,12 @@ export function applyRoundResult(match, result, now = Date.now()) {
   const decisive = ['checkmate', 'king_captured', 'elimination', 'timeout', 'no_moves', 'surrender'].includes(result.type)
   if (decisive) scores[result.winner] += 1
   // stalemate / draw: no score change, round is replayed via the next round
+
+  // A daily challenge is one round, whatever happened in it.
+  if (match.daily) {
+    const dailyResult = dailyScore(match.daily, match.draft, match.gameState, result)
+    return { ...match, scores, phase: 'match_over', gameState: match.gameState, lastRoundResult: result, dailyResult }
+  }
 
   const matchDecided = scores.white >= ROUNDS_TO_WIN || scores.black >= ROUNDS_TO_WIN
   if (matchDecided || match.round >= HARD_ROUND_CAP) {

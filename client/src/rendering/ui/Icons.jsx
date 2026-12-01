@@ -15,6 +15,12 @@ export function IconSettings({ size = 22 }) {
 export function IconBack({ size = 22 }) {
   return <svg className="ic ic-back" width={size} height={size} viewBox="0 0 24 24" {...base} strokeWidth="3" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 }
+export function IconForward({ size = 22 }) {
+  return <svg className="ic ic-forward" width={size} height={size} viewBox="0 0 24 24" {...base} strokeWidth="3" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+}
+export function IconClock({ size = 16 }) {
+  return <svg className="ic ic-clock" width={size} height={size} viewBox="0 0 24 24" {...base} aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+}
 export function IconChevron({ size = 18 }) {
   return <svg className="ic ic-chevron" width={size} height={size} viewBox="0 0 24 24" {...base} strokeWidth="3" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 }
@@ -71,6 +77,12 @@ export function IconRobot({ size = 44 }) {
 }
 export function IconFlask({ size = 44 }) {
   return <svg className="ic ic-flask mi-svg" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: MENU_ICON_SVG.flask }} />
+}
+export function IconPodium({ size = 24 }) {
+  return <svg className="ic ic-podium" width={size} height={size} viewBox="0 0 24 24" {...base} aria-hidden="true"><path d="M9 20V8h6v12M3 20v-7h6M15 20v-9h6v9M2 20h20" /></svg>
+}
+export function IconTrophy({ size = 44 }) {
+  return <svg className="ic ic-trophy mi-svg" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: MENU_ICON_SVG.trophy }} />
 }
 export function IconCrown({ size = 30 }) {
   return <svg className="ic ic-crown" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z" /></svg>

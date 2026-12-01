@@ -10,6 +10,7 @@ import './match.css'
 export default function MatchLayout({
   phase,               // 'recruit' | 'battle' | 'sandbox'
   round, boardPattern, title,
+  badge,               // replaces the phase pill (daily challenge)
   actions, onBack,
   opp, me, log, board, boardOverlay, right, tray, children, className = '',
 }) {
@@ -26,15 +27,15 @@ export default function MatchLayout({
             </button>
           )}
           <div className="mx-logo"><span>MIS</span>CHESS</div>
-          <div className="mx-title-compact">
+          {badge ? <div className="mx-title-compact">{badge}</div> : <div className="mx-title-compact">
             <div className="mx-title-row">
               {round != null && <span className="ui-badge-round sm">{t('score.roundShort', { n: round })}</span>}
               <span className="mx-title-phase">{title ?? t(phase === 'recruit' ? 'phase.recruit' : phase === 'battle' ? 'phase.battle' : 'menu.sandbox')}</span>
             </div>
             {sub && <span className="mx-title-sub">{sub}</span>}
-          </div>
+          </div>}
         </div>
-        <div className="mx-pill">
+        {badge ? <div className="mx-pill dl-pill">{badge}</div> : <div className="mx-pill">
           {round != null && <span className="ui-badge-round">{t('score.roundShort', { n: round })}</span>}
           {phase === 'sandbox'
             ? <span className="mx-pill-on">{title ?? t('menu.sandbox')}</span>
@@ -46,7 +47,7 @@ export default function MatchLayout({
               </>
             )}
           {sub && <><span className="mx-pill-div" /><span className="mx-pill-board">{sub}</span></>}
-        </div>
+        </div>}
         <div className="mx-actions">{actions}</div>
       </header>
 

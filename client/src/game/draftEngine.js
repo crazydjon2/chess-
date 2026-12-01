@@ -21,9 +21,19 @@ export const ALL_CARD_IDS = Object.keys(CARD_DEFS)
 // taxing them made pawn walls unplayable.
 // Tuned with the balance lab (tools/balance).
 export const DUPLICATE_RATE = 0.25
-export function duplicateStep(item) {
+// `rules` (optional, the daily challenge — see game/daily.js) overrides the
+// standard catalog: { prices, cardCosts, banned: { pieces, cards }, dupRate }.
+export function duplicateStep(item, rules = null) {
   if (item.kind === 'piece' && item.pieceType === 'pawn') return 0
-  return Math.round(baseCost(item) * DUPLICATE_RATE)
+  return Math.round(baseCost(item, rules) * (rules?.dupRate ?? DUPLICATE_RATE))
+}
+
+// Banned by the day's rules (daily challenge) — never buyable.
+export function isBanned(rules, item) {
+  if (!rules?.banned) return false
+  return item.kind === 'piece'
+    ? (rules.banned.pieces ?? []).includes(item.pieceType)
+    : (rules.banned.cards ?? []).includes(item.cardId)
 }
 
 export function targetKey(target) {
@@ -40,8 +50,9 @@ function isValidCatalogTarget(target) {
   return false
 }
 
-function baseCost(item) {
-  return item.kind === 'piece' ? shopPieceCost(item.pieceType) : CARD_DEFS[item.cardId].cost
+function baseCost(item, rules = null) {
+  if (item.kind === 'piece') return rules?.prices?.[item.pieceType] ?? shopPieceCost(item.pieceType)
+  return rules?.cardCosts?.[item.cardId] ?? CARD_DEFS[item.cardId].cost
 }
 
 function copiesOwned(draftState, color, item) {
@@ -55,8 +66,14 @@ function copiesOwned(draftState, color, item) {
 // — see duplicateStep above. This is the price shown on the catalog tile
 // and the price actually charged (see submitPick), always in sync since
 // both read straight off the same live draftState.
+// A banned item costs Infinity, so every "can I afford it" check (here, the
+// UI, the AI drafters) leaves it out without knowing about bans.
 export function nextItemCost(draftState, color, item) {
-  return baseCost(item) + copiesOwned(draftState, color, item) * duplicateStep(item)
+  const rules = draftState.rules ?? null
+  if (isBanned(rules, item)) return Infinity
+  // Cards the day's rules handed out for free don't count as copies bought.
+  const gifted = item.kind === 'card' ? (draftState.freeCards?.[color] ?? []).filter(id => id === item.cardId).length : 0
+  return baseCost(item, rules) + (copiesOwned(draftState, color, item) - gifted) * duplicateStep(item, rules)
 }
 
 // `firstColor` decides who picks first this round — see rooms.js's
@@ -283,7 +300,7 @@ export function submitPick(draftState, color, item, now = Date.now()) {
     const turn = advanceTurn(next, color)
     return { draftState: { ...next, turn: turn ?? next.turn } }
   }
-  if (!isValidCatalogTarget(item)) return { error: 'err.badItem' }
+  if (!isValidCatalogTarget(item) || isBanned(draftState.rules, item)) return { error: 'err.badItem' }
 
   const cost = nextItemCost(draftState, color, item)
   if (cost > draftState.budgets[color]) return { error: 'err.noBudget' }

@@ -26,6 +26,17 @@ export function loadSeatToken(code) {
   }
 }
 
+// The saved seat { code, token }, or {} — the daily challenge sends it along
+// so the server can put a reloaded tab back into its own room.
+export function loadSeat() {
+  try {
+    const seat = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null')
+    return seat?.code && seat?.token ? { code: seat.code, token: seat.token } : {}
+  } catch {
+    return {}
+  }
+}
+
 export function clearSeat() {
   try {
     sessionStorage.removeItem(STORAGE_KEY)
