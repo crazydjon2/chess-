@@ -4,6 +4,7 @@ client/design
 client/*.png
 tools
 !tools/balance/lib
+!tools/balance/values.json
 server/data
 .git
 .claude
