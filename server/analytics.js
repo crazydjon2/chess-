@@ -11,6 +11,7 @@
 export const CLIENT_EVENTS = new Set([
   'visit', 'online_open', 'howto_open', 'feedback_open', 'discord_click',
   'friend_open', 'bot_open', 'share_quick', 'share_friend', 'invite_open',
+  'daily_open', 'daily_share', 'daily_board_open', 'daily_rating_tab', 'daily_past_day',
 ])
 // Match events in a bot room are tracked with a 'bot_' prefix (see
 // index.js's event hook), so human-vs-human play is never mixed with AI play.
@@ -18,6 +19,7 @@ export const SERVER_EVENTS = new Set([
   'quick_search', 'room_create', 'room_join',
   'match_start', 'round_done', 'match_done', 'rematch',
   'bot_match_start', 'bot_round_done', 'bot_match_done', 'bot_rematch',
+  'daily_match_start', 'daily_round_done', 'daily_match_done', 'daily_rematch',
 ])
 
 const VID_RE = /^[a-z0-9]{8,32}$/

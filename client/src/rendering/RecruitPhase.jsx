@@ -18,8 +18,10 @@ import { play } from '../sound'
 
 const other = c => (c === 'white' ? 'black' : 'white')
 
-function piecesOf(placed) {
+function piecesOf(placed, neutral = []) {
   const out = {}
+  // daily challenge: neutral stones already on the field
+  neutral.forEach(sq => { out[sq] = { type: 'barricade', color: 'neutral', hp: 2 } })
   ;['white', 'black'].forEach(color => {
     Object.entries(placed?.[color] ?? {}).forEach(([sq, type]) => { out[sq] = { type, color, hp: 1 } })
   })
@@ -92,17 +94,18 @@ function PiecePicker({ anchor, options, pickType, onType, onConfirm, confirmLabe
   )
 }
 
-export default function RecruitPhase({ match, myColor, room, onPick, onDone, onExit }) {
+export default function RecruitPhase({ match, myColor, room, onPick, onDone, onExit, extraActions, roundsToWin = 2, nameOverrides, badge, screenClass = '' }) {
   const ds = match.draft
   const opp = other(myColor)
   const names = {
     white: playerName(room?.players?.white) || t('common.white'),
     black: playerName(room?.players?.black) || t('common.black'),
+    ...nameOverrides,
   }
   const finished = isDraftComplete(ds)
   const started = ds.turnStartedAt != null
   const myTurn = started && !finished && ds.turn === myColor && !ds.done[myColor]
-  const pieces = piecesOf(ds.placed)
+  const pieces = piecesOf(ds.placed, ds.neutral)
   const free = freeHomeSquares(ds, myColor)
   const needKing = !hasKing(ds, myColor)
   const budget = ds.budgets[myColor]
@@ -120,7 +123,7 @@ export default function RecruitPhase({ match, myColor, room, onPick, onDone, onE
     : ALL_PIECE_TYPES.map(type => {
     const cost = nextItemCost(ds, myColor, { kind: 'piece', pieceType: type })
     return { type, color: myColor, cost, label: t(`piece.${type}`), disabled: cost > budget || myCount >= ds.maxPieces }
-  })
+  }).filter(o => Number.isFinite(o.cost)) // banned by the day's rules (daily challenge)
 
   function openCell(sq) {
     setCell(sq)
@@ -169,7 +172,7 @@ export default function RecruitPhase({ match, myColor, room, onPick, onDone, onE
   const cardList = ALL_CARD_IDS.map(id => {
     const cost = nextItemCost(ds, myColor, { kind: 'card', cardId: id })
     return { id, cost, disabled: !myTurn || needKing || cost > budget }
-  })
+  }).filter(c => Number.isFinite(c.cost))
 
   const playerCard = (color, side) => (
     <PlayerCard
@@ -179,6 +182,7 @@ export default function RecruitPhase({ match, myColor, room, onPick, onDone, onE
       active={started && !finished && ds.turn === color && !ds.done[color]}
       clock={clockFor(color)}
       score={match.scores[color]}
+      roundsToWin={roundsToWin}
       recruit={{ coins: ds.budgets[color], pieces: ds.picks[color].pieces.length, maxPieces: ds.maxPieces }}
       cards={ds.picks[color].cards.map(id => ({ id }))}
       emptyCardsLabel={t(side === 'me' ? 'recruit.noCardsYet' : 'recruit.noCards')}
@@ -190,11 +194,14 @@ export default function RecruitPhase({ match, myColor, room, onPick, onDone, onE
   return (
     <MatchLayout
       phase="recruit"
+      className={screenClass}
+      badge={badge}
       onBack={onExit}
-      round={match.round}
+      round={match.daily ? null : match.round}
       boardPattern={match.boardPattern}
       actions={(
         <>
+          {extraActions}
           <SettingsButton />
           <button className="ui-btn keep-lbl" disabled={!myTurn || needKing} onClick={() => { setCell(null); onDone() }} data-testid="recruit-done">
             <span className="lbl">{t('common.done')}</span>

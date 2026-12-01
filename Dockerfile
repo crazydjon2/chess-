@@ -23,6 +23,8 @@ COPY --from=build /app/server/node_modules server/node_modules
 COPY server server
 # The bot (server/bot.js) reuses the balance lab's AI.
 COPY tools/balance/lib tools/balance/lib
+# Measured item values for the AI drafters (bot + daily challenge validation).
+COPY tools/balance/values.json tools/balance/values.json
 # Mount a persistent volume at /data (Railway: Volumes tab; docker: -v name:/data),
 # or the stats are lost on every deploy. No VOLUME line — Railway rejects it.
 EXPOSE 3001

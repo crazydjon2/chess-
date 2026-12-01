@@ -57,4 +57,15 @@ export const MENU_ICON_SVG = {
     <circle cx="18.5" cy="13.5" r="3.6" fill="#F2B544" ${st(2.2)}/>
     <circle cx="28.5" cy="12" r="3.6" fill="#7CC6E0" ${st(2.2)}/>
     <circle cx="36" cy="18.5" r="3.6" fill="#8FA35A" ${st(2.2)}/>`,
+
+  // daily challenge: a cup with a star
+  trophy: `
+    <path d="M12 11 H7.5 A4.5 4.5 0 0 0 7.5 20 C9 20 11 21 13.5 22" fill="none" ${st(3)}/>
+    <path d="M36 11 H40.5 A4.5 4.5 0 0 1 40.5 20 C39 20 37 21 34.5 22" fill="none" ${st(3)}/>
+    <rect x="20" y="27" width="8" height="8" fill="${SH}" ${st(2.6)}/>
+    <path d="M11 6.5 H37 V16 A13 13 0 0 1 11 16 Z" fill="${W}"/>
+    <path d="M30 6.5 H37 V16 A13 13 0 0 1 29 28.3 C31.5 24 31 14 30 6.5 Z" fill="${SH}"/>
+    <path d="M11 6.5 H37 V16 A13 13 0 0 1 11 16 Z" fill="none" ${st(3)}/>
+    <path d="M24 10.5 L25.9 14.3 L30 14.9 L27 17.8 L27.7 21.9 L24 20 L20.3 21.9 L21 17.8 L18 14.9 L22.1 14.3 Z" fill="${ACC}" ${st(1.8)}/>
+    <rect x="13" y="35" width="22" height="7" rx="2.5" fill="${ACC}" ${st(3)}/>`,
 }

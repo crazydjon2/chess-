@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import { createMatch, tryOfferDraw, tryAnswerDraw, tryDraftPick, tryDraftDone, draftTimeout, trySummaryContinue, summaryTimeout, applyRoundResult } from './matchEngine.js'
+import { createMatch, createDailyMatch, tryOfferDraw, tryAnswerDraw, tryDraftPick, tryDraftDone, draftTimeout, trySummaryContinue, summaryTimeout, applyRoundResult } from './matchEngine.js'
 import { tryMove, tryPlayCard } from './gameEngine.js'
 import { clockRemaining, isDraftComplete } from '../client/src/game/draftEngine.js'
 
@@ -205,6 +205,23 @@ export function setRoundHook(fn) { roundHook = fn }
 // match_start / rematch / round_done / match_done.
 let eventHook = null
 export function setEventHook(fn) { eventHook = fn }
+
+// Daily challenge results (see server/daily/service.js): (room, match) once
+// a daily match is over — match.dailyResult holds the score.
+let dailyHook = null
+export function setDailyHook(fn) { dailyHook = fn }
+// Today's daily spec (server/daily/service.js today()), so "Again" after
+// midnight plays the new day instead of replaying yesterday's.
+let dailyToday = null
+export function setDailySource(fn) { dailyToday = fn }
+
+// What a player may see of the day's spec: the enemy's mines stay hidden
+// (only how many), and the validation internals stay on the server.
+export function publicDailySpec(spec) {
+  if (!spec) return spec
+  const { mines, aiScores, attempt, unvalidated, ...rest } = spec
+  return { ...rest, mineCount: mines?.length ?? 0 }
+}
 function emitEvent(room, name) {
   try { eventHook?.(room, name) } catch (e) { console.error('[events]', e) }
 }
@@ -212,6 +229,9 @@ function emitEvent(room, name) {
 // `match` is the state right before the result, `next` right after.
 function noteRound(room, match, result, next) {
   roundHook?.(room, match, result)
+  if (next.dailyResult) {
+    try { dailyHook?.(room, next) } catch (e) { console.error('[daily]', e) }
+  }
   emitEvent(room, 'round_done')
   if (next.phase === 'match_over') emitEvent(room, 'match_done')
 }
@@ -430,7 +450,7 @@ function viewFor(room, color) {
     code: room.code,
     color,
     players: publicPlayers(room),
-    match: { ...match, gameState, previousGameState },
+    match: { ...match, gameState, previousGameState, daily: publicDailySpec(match.daily) },
   }
 }
 
@@ -550,7 +570,11 @@ function handleTurnTimeout(io, room) {
 
 export function startMatch(io, room, { rematch = false } = {}) {
   room.matchId = randomUUID()
-  room.match = createMatch()
+  if (room.daily) {
+    const now = dailyToday?.()
+    if (now && now.id !== room.daily.id) room.daily = now
+  }
+  room.match = room.daily ? createDailyMatch(room.daily) : createMatch()
   emitEvent(room, rematch ? 'rematch' : 'match_start')
   broadcastMatch(io, room)
   // A started room is no longer joinable — drop it from everyone's browser.

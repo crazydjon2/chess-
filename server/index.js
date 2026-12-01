@@ -12,8 +12,13 @@ import {
   leaveRoom, handleDisconnect,
   subscribeLobby, unsubscribeLobby, broadcastLobbyList, broadcastMatchTo,
   setBotHook, setRoundHook, setEventHook, quickMatch, scheduleQuickStart,
+  setDailyHook, setDailySource, publicDailySpec,
 } from './rooms.js'
-import { createBotRoom, onRoomUpdate } from './bot.js'
+import { createBotRoom, createDailyRoom, onRoomUpdate } from './bot.js'
+import { createDailyService } from './daily/service.js'
+import { dayKey, dayNumber, msToNextDay, DAILY_EPOCH } from '../client/src/game/daily.js'
+import { dailyMeta, withMeta } from './ogMeta.js'
+import { readFileSync } from 'fs'
 import { openStatsDb, createRoundRecorder, DEFAULT_DB, BALANCE_VERSION } from './stats.js'
 import { createAnalytics, rateLimiter, isVid } from './analytics.js'
 import { createFeedback } from './feedback.js'
@@ -38,10 +43,23 @@ if (process.env.STATS !== 'off') {
   }
 }
 
+// Daily challenge: today's (and the next days') board is built in the
+// background by AI self-play and stored; results go to its leaderboard.
+const daily = createDailyService({ db: statsDb, autoBuild: process.env.DAILY !== 'off' })
+if (process.env.DAILY !== 'off') {
+  daily.ensureAhead()
+  setInterval(() => daily.ensureAhead(), 30 * 60_000).unref()
+}
+setDailySource(() => daily.today())
+setDailyHook((room, match) => {
+  const seat = room.players.white
+  if (seat && !seat.bot) daily.record(match.daily.id, seat.vid ?? null, seat.name ?? null, match.dailyResult)
+})
+
 // Game events → the analytics counters of every human seated in the room.
 setEventHook((room, name) => {
   if (!analytics) return
-  const event = room.bot ? `bot_${name}` : name
+  const event = room.daily ? `daily_${name}` : room.bot ? `bot_${name}` : name
   for (const seat of [room.players.white, room.players.black]) {
     if (seat?.vid && !seat.bot) analytics.track(seat.vid, event)
   }
@@ -103,6 +121,27 @@ app.post('/api/e', textBody('4kb'), (req, res) => {
   res.status(204).end()
 })
 
+// Today's challenge for the main menu and the result screen: the day
+// (null while it's still being built), the leaderboard, your best and streak.
+const dailyLimit = rateLimiter(120, 60_000)
+app.get('/api/daily', (req, res) => {
+  if (!dailyLimit(req.ip)) return res.status(429).json({ error: 'err.tooMany' })
+  const vid = isVid(req.query.vid) ? req.query.vid : null
+  const today = dayKey()
+  // a past day's results may be browsed; never a future day
+  // — and only a real calendar date from the first day on (2026-02-31 → today)
+  const q = typeof req.query.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.day) ? req.query.day : null
+  const ms = q ? Date.parse(q + 'T00:00:00Z') : NaN
+  const asked = !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === q && q >= DAILY_EPOCH ? q : today
+  const key = asked < today ? asked : today
+  const spec = key === today ? daily.today() : daily.getSpec(key)
+  res.json({
+    spec: spec ? publicDailySpec(spec) : null,
+    nextInMs: msToNextDay(),
+    board: daily.board(key, vid, { today }),
+  })
+})
+
 const feedbackLimit = rateLimiter(5, 10 * 60_000)
 app.post('/api/feedback', textBody('16kb'), (req, res) => {
   if (!feedback) return res.status(503).json({ error: 'err.server' })
@@ -118,6 +157,12 @@ app.post('/api/feedback', textBody('16kb'), (req, res) => {
 // before Express's routes ever see it (see socket.io's httpServer.attach),
 // so this is safe to register unconditionally.
 app.use(express.static(CLIENT_DIST))
+// /daily gets its own link preview (the challenge card + today's number).
+let indexHtml = null
+app.get('/daily', (_req, res, next) => {
+  try { indexHtml ??= readFileSync(path.join(CLIENT_DIST, 'index.html'), 'utf8') } catch { return next() }
+  res.type('html').send(withMeta(indexHtml, dailyMeta(dayNumber(dayKey()))))
+})
 app.get('*', (_req, res) => res.sendFile(path.join(CLIENT_DIST, 'index.html')))
 
 const httpServer = createServer(app)
@@ -201,6 +246,9 @@ io.on('connection', (socket) => {
   })
 
   on(socket, 'join_room', ({ code, name }, reply) => {
+    // A daily-challenge room is one person's attempt — whoever follows its
+    // link gets today's challenge of their own instead (client → /daily).
+    if (typeof code === 'string' && getRoomByCode(code.trim().toUpperCase())?.daily) { reply({ error: 'err.dailyRoom' }); return }
     let res
     try {
       res = joinRoom(socket, code, name)
@@ -259,14 +307,9 @@ io.on('connection', (socket) => {
   // Reclaim a seat in a match in progress (reload / dropped connection) —
   // see rooms.js's rejoinRoom. Pushes the current match state straight
   // back so the client lands on whatever phase is live right now.
-  on(socket, 'rejoin_room', ({ code, token }, reply) => {
-    let res
-    try {
-      res = rejoinRoom(socket, code, token)
-    } catch (e) {
-      reply({ error: e.message })
-      return
-    }
+  // Rejoins and replies; throws (via rejoinRoom) when the seat is gone.
+  function rejoinAndReply(code, token, reply) {
+    const res = rejoinRoom(socket, code, token)
     // The seat's previous socket may still be alive — a duplicated tab
     // carrying the same token, or a dropped connection the server hasn't
     // noticed yet. Only one socket can own a seat: tell the old one it's
@@ -278,12 +321,42 @@ io.on('connection', (socket) => {
       replaced.data.roomCode = null
       replaced.emit('seat_taken')
     }
-    reply(publicRes)
-    unsubscribeLobby(socket)
     const room = getRoomByCode(socket.data.roomCode)
+    reply({ ...publicRes, daily: !!room?.daily })
+    unsubscribeLobby(socket)
     if (!room) return
     broadcastRoom(io, room)
     if (room.match) broadcastMatchTo(io, room)
+  }
+
+  on(socket, 'rejoin_room', ({ code, token }, reply) => {
+    try {
+      rejoinAndReply(code, token, reply)
+    } catch (e) {
+      reply({ error: e.message })
+    }
+  })
+
+  // /daily — back into this tab's own room of TODAY's challenge if it still
+  // exists (reload, dropped connection), otherwise a fresh attempt. The
+  // address stays /daily, so it's also the link people share.
+  on(socket, 'daily_enter', ({ name, code, token }, reply) => {
+    const spec = daily.today()
+    if (!spec) { reply({ error: 'err.dailyNotReady' }); return }
+    const mine = typeof code === 'string' && getRoomByCode(code)
+    if (mine?.daily?.id === spec.id && typeof token === 'string') {
+      try { rejoinAndReply(code, token, reply); return } catch { /* seat gone — start fresh */ }
+    }
+    let res
+    try {
+      res = createDailyRoom(io, socket, { name, spec })
+    } catch (e) {
+      reply({ error: e.message })
+      return
+    }
+    reply({ ...res, daily: true })
+    unsubscribeLobby(socket)
+    endBrowse(socket, 'bot')
   })
 
   on(socket, 'start_match', () => handleStartMatch(io, socket))

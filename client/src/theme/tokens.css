@@ -54,6 +54,7 @@
   --c-tile-sandbox: #C98B5A;
   --c-tile-help: #7CC6E0;
   --c-tile-news: #E0614A;
+  --c-tile-daily: #8FA35A;
   --c-tile-skins: #52403A;
   --stripe: repeating-linear-gradient(45deg, rgba(255,255,255,0.12) 0 8px, rgba(255,255,255,0) 8px 16px);
   --stripe-fine: repeating-linear-gradient(45deg, rgba(255,255,255,0.12) 0 6px, rgba(255,255,255,0) 6px 12px);

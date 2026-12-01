@@ -40,10 +40,18 @@ function botSocket(room) {
   return s
 }
 
-export function createBotRoom(io, socket, { level, color, name } = {}) {
+// Daily challenge: the player is always white, the bot plays the day's
+// fixed enemy army (it never recruits — see client/src/game/daily.js) at the
+// same strength the day was validated against (server/daily/validate.js).
+export function createDailyRoom(io, socket, { name, spec }) {
+  return createBotRoom(io, socket, { level: 'normal', color: 'white', name, daily: spec })
+}
+
+export function createBotRoom(io, socket, { level, color, name, daily = null } = {}) {
   const cfg = BOT_LEVELS[level] ?? BOT_LEVELS.normal
   const res = rooms.createRoom(socket, color, name, { visibility: 'private' })
   const room = rooms.getRoomByCode(res.code)
+  if (daily) room.daily = daily
   const botSeat = opp(res.color)
   room.bot = {
     id: `bot-${room.code}`,
@@ -89,17 +97,20 @@ function act(io, room) {
   if (!m || !color || !rooms.getRoomByCode(room.code)) return false
   const sock = botSocket(room)
 
+  // A fresh round — or a fresh match (a rematch restarts at round 1; a daily
+  // bot never drafts): new draft plan, forget the old board.
+  const roundKey = `${room.matchId}:${m.round}`
+  if (bot.round !== roundKey) {
+    bot.round = roundKey
+    bot.draftState = {}
+    bot.mem = newMemory()
+    bot.draftPolicy = resolveDraftPolicy(bot.cfg.drafts[Math.floor(Math.random() * bot.cfg.drafts.length)])
+  }
+
   if (m.phase === 'draft') {
     if (m.summaryReady && !m.summaryReady[color]) { rooms.handleSummaryContinue(io, sock); return true }
     const ds = m.draft
     if (ds.turn !== color || ds.done[color] || ds.turnStartedAt == null) return false
-    if (bot.round !== m.round) {
-      // a fresh round: new draft plan, forget the old board
-      bot.round = m.round
-      bot.draftState = {}
-      bot.mem = newMemory()
-      bot.draftPolicy = resolveDraftPolicy(bot.cfg.drafts[Math.floor(Math.random() * bot.cfg.drafts.length)])
-    }
     const smart = { smart: bot.cfg.smartPlacement }
     const mine = ds.placed?.[color] ?? {}
     const theirs = ds.placed?.[opp(color)] ?? {}

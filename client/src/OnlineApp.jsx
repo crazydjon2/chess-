@@ -14,7 +14,7 @@ import PromotionPicker from './rendering/PromotionPicker'
 import ConfirmModal from './rendering/ConfirmModal'
 import PageTransition from './rendering/PageTransition'
 import { getSocket, connectSocket, disconnectSocket, request } from './net/socket'
-import { saveSeat, loadSeatToken, clearSeat } from './net/seat'
+import { saveSeat, loadSeatToken, loadSeat, clearSeat } from './net/seat'
 import { useNickname } from './nickname'
 import { getValidTargets } from './game/cards'
 import { needsPromotion } from './game/chess'
@@ -22,6 +22,7 @@ import { boardModeReducer, IDLE } from './game/boardMode'
 import { play } from './sound'
 import { track } from './analytics'
 import { flashTitle } from './tabAlert'
+import { DailyRulesModal, DailyScoreChip, DailyResult, DailyBadge, dailyOpponentName } from './rendering/daily/Daily'
 
 const other = color => (color === 'white' ? 'black' : 'white')
 
@@ -52,6 +53,15 @@ export default function OnlineApp({ onExit }) {
   // True from that click until we're seated — the waiting screen shows right
   // away instead of flashing the "С другом" menu.
   const [searching, setSearching] = useState(quickPendingRef.current)
+  // /daily (the menu tile, or a shared link) opens today's challenge.
+  const onDailyPath = location.pathname === '/daily'
+  const [dailyLoading, setDailyLoading] = useState(onDailyPath)
+  const dailyStartingRef = useRef(false)
+  // Set on leaving: the room is gone a beat before the URL leaves /daily,
+  // and without it the start effect below would open a fresh attempt.
+  const leavingRef = useRef(false)
+  const [dailyRulesOpen, setDailyRulesOpen] = useState(false)
+  const dailyIntroShownRef = useRef(null)
   const [phase, setPhase]       = useState('menu') // 'menu' | 'waiting' | 'match'
   const [busy, setBusy]         = useState(false)
   const [errorMsg, setErrorMsg] = useState(null)
@@ -237,7 +247,7 @@ export default function OnlineApp({ onExit }) {
   // progress has no use for it, and the server would otherwise keep fanning
   // list updates out to every player mid-match.
   useEffect(() => {
-    if (phase !== 'menu' || quickPendingRef.current) {
+    if (phase !== 'menu' || quickPendingRef.current || onDailyPath) {
       getSocket().emit('unlist_rooms')
       return
     }
@@ -254,7 +264,7 @@ export default function OnlineApp({ onExit }) {
     // Leaving the menu (incl. back to the main page) ends the server's
     // "browsing the room list" timer — see waits in server/analytics.js.
     return () => { cancelled = true; getSocket().emit('unlist_rooms') }
-  }, [phase])
+  }, [phase, onDailyPath])
 
   // Seated in a room (create/join/rejoin all answer the same shape) — the
   // match itself, if one is running, arrives separately as match_update.
@@ -262,7 +272,9 @@ export default function OnlineApp({ onExit }) {
     saveSeat(res.code, res.token)
     setRoom({ code: res.code, color: res.color, host: res.host, visibility: res.visibility, quick: !!res.quick, players: res.players })
     setPhase(prev => (prev === 'match' ? prev : 'waiting'))
-    navigate(`/room/${res.code}`, { replace: urlCode === res.code })
+    // A daily room lives at /daily — that's the address worth sharing.
+    if (res.daily) navigate('/daily', { replace: true })
+    else navigate(`/room/${res.code}`, { replace: urlCode === res.code })
   }
 
   // "Найти соперника": join whoever is waiting, or open a room and wait.
@@ -329,6 +341,57 @@ export default function OnlineApp({ onExit }) {
     setBusy(false)
   }
 
+  // Daily challenge — back into this tab's room of today's challenge, or a
+  // fresh bot room on today's board (server: daily_enter).
+  async function handleDaily() {
+    track('daily_open')
+    try {
+      seat(await request('daily_enter', { name: nickname, ...loadSeat() }))
+    } catch (e) {
+      // the loading screen stays up (with the toast) until we're back in the menu
+      flashError(e.message)
+      setTimeout(onExit, 1500)
+    } finally {
+      dailyStartingRef.current = false
+    }
+  }
+  // Seated isn't enough — a rejoin replies before its first match_update, and
+  // the room's waiting screen must not flash in between.
+  useEffect(() => { if (match) setDailyLoading(false) }, [match])
+
+  // /daily has no room code in its URL, so browser back would land on the
+  // main menu unasked. During a live daily match an extra history entry sits
+  // on top: popping it asks first (and puts it back), like /room/:code does.
+  const dailyGuard = !!location.state?.dailyGuard
+  const dailyLive = !!match?.daily && phase === 'match' && match.phase !== 'match_over'
+  const dailyGuardArmedRef = useRef(false)
+  useEffect(() => {
+    if (!onDailyPath || !dailyLive || dailyGuard) return
+    if (dailyGuardArmedRef.current) setLeaveConfirm(true)
+    dailyGuardArmedRef.current = true
+    navigate('/daily', { state: { dailyGuard: true } })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onDailyPath, dailyLive, dailyGuard])
+  useEffect(() => {
+    if (!onDailyPath || room || dailyStartingRef.current || leavingRef.current) return
+    dailyStartingRef.current = true
+    setDailyLoading(true)
+    const socket = connectSocket()
+    if (socket.connected) handleDaily()
+    else socket.once('connect', handleDaily)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onDailyPath, room])
+
+  // The day's rules pop up once when its recruit first opens in this room.
+  useEffect(() => {
+    if (!match?.daily || match.phase !== 'draft' || !room?.code) return
+    if (dailyIntroShownRef.current === room.code) return
+    dailyIntroShownRef.current = room.code
+    // only at the very start of an attempt — not when a reload lands mid-recruit
+    if (Object.keys(match.draft?.placed?.[room.color] ?? {}).length > 0) return
+    setDailyRulesOpen(true)
+  }, [match?.daily, match?.phase, room?.code])
+
   async function handleJoin(code) {
     setBusy(true)
     try {
@@ -359,8 +422,10 @@ export default function OnlineApp({ onExit }) {
       track('invite_open') // walking into someone else's room by its link
       seat(await request('join_room', { code, name: nickname }))
     } catch (e) {
-      flashError(e.message)
       resetRoomState()
+      // someone's daily-challenge room: send them to today's challenge instead
+      if (e.message === 'err.dailyRoom') { navigate('/daily', { replace: true }); return }
+      flashError(e.message)
       navigate('/online', { replace: true })
     } finally {
       enteringRef.current = null
@@ -422,7 +487,8 @@ export default function OnlineApp({ onExit }) {
   }
 
   function handleLeave() {
-    const wasQuick = !!room?.quick || searching
+    leavingRef.current = true
+    const wasQuick = !!room?.quick || searching || !!match?.daily
     getSocket().emit('leave_room')
     clearSeat()
     resetRoomState()
@@ -434,6 +500,16 @@ export default function OnlineApp({ onExit }) {
   // Transient messages (server rejections, "opponent declined the draw", …)
   // — shown on every screen.
   const toast = errorMsg ? <div className="ui-toast" role="status">{errorMsg}</div> : null
+
+  // ── Daily challenge: its room is on the way ───────────────────────
+  if (dailyLoading && (phase !== 'match' || !match)) {
+    return (
+      <>
+        {toast}
+        <div className="dl-loading" role="status">{t('daily.loading')}</div>
+      </>
+    )
+  }
 
   // ── Menu / waiting for the second seat — no match yet ─────────────
   if (phase !== 'match' || !room || !match) {
@@ -467,6 +543,9 @@ export default function OnlineApp({ onExit }) {
     white: playerName(room.players?.white) || t('common.white'),
     black: playerName(room.players?.black) || t('common.black'),
   }
+  // Daily challenge: the opponent is "the day's army", never "AI · level".
+  const dailyNames = match.daily ? { [oppColor]: dailyOpponentName() } : undefined
+  if (dailyNames) Object.assign(names, dailyNames)
   // Recruit, battle and the round summary share one page (same layout, the
   // board stays put); only a new round fades in as a fresh page.
   const gamePageKey = `game-${match.round}`
@@ -520,6 +599,24 @@ export default function OnlineApp({ onExit }) {
     )
   }
 
+  // Daily challenge: the rules card (auto on entry, or from the score chip).
+  const dailyRules = match.daily && dailyRulesOpen && (
+    <DailyRulesModal
+      spec={match.daily}
+      // "Start" before the first move of the recruit, "Close" any time later
+      startLabel={match.phase === 'draft' && Object.keys(match.draft?.placed?.[myColor] ?? {}).length === 0 ? undefined : t('common.close')}
+      onClose={() => setDailyRulesOpen(false)}
+    />
+  )
+  const dailyChip = match.daily && (
+    <DailyScoreChip
+      spec={match.daily}
+      draft={match.draft}
+      gameState={match.phase === 'draft' ? null : match.gameState}
+      onClick={() => setDailyRulesOpen(true)}
+    />
+  )
+
   // ── Recruit (turn-based buying straight onto the board) ─────────────
   if (match.phase === 'draft') {
     return (
@@ -533,9 +630,13 @@ export default function OnlineApp({ onExit }) {
             onPick={(item) => { play('buy'); getSocket().emit('draft_pick', item) }}
             onDone={() => getSocket().emit('draft_done')}
             onExit={() => setLeaveConfirm(true)}
+            extraActions={dailyChip}
+            roundsToWin={match.daily ? 0 : 2}
+            nameOverrides={dailyNames}
+            badge={match.daily && <DailyBadge spec={match.daily} phase="recruit" onClick={() => setDailyRulesOpen(true)} />}
           />
         </PageTransition>
-        {leaveModal}{oppLeftModal}
+        {leaveModal}{oppLeftModal}{dailyRules}
       </>
     )
   }
@@ -577,7 +678,15 @@ export default function OnlineApp({ onExit }) {
     getSocket().emit('play_card', { cardId: card.id, target })
   }
 
-  const battleActions = match.phase === 'battle' && (
+  const battleActions = match.phase === 'battle' && match.daily ? (
+    <>
+      {dailyChip}
+      <SettingsButton />
+      <button className="ui-btn has-lbl danger-text" onClick={() => setSurrenderConfirm(true)} title={t('player.surrender')} data-testid="surrender-btn">
+        <span className="bt-flag"><IconFlag size={20} /></span><span className="lbl">{t('online.surrender')}</span>
+      </button>
+    </>
+  ) : match.phase === 'battle' && (
     <>
       <SettingsButton />
       <button className="ui-btn has-lbl" disabled={drawDisabled} onClick={() => setDrawConfirm(true)} title={t('player.offerDraw')} data-testid="draw-btn">
@@ -597,7 +706,7 @@ export default function OnlineApp({ onExit }) {
       {toast}
       <PageTransition pageKey={gamePageKey}>
         <GameView
-          round={match.round}
+          round={match.daily ? null : match.round}
           boardPattern={match.boardPattern}
           names={names}
           scores={match.scores}
@@ -624,6 +733,8 @@ export default function OnlineApp({ onExit }) {
           onSelectHistory={setHistoryIndex}
           onReturnToLive={() => setHistoryIndex(null)}
           finished={matchOver}
+          roundsToWin={match.daily ? 0 : 2}
+          badge={match.daily && <DailyBadge spec={match.daily} phase="battle" onClick={() => setDailyRulesOpen(true)} />}
           intro={battleIntro}
           onBack={matchOver ? handleLeave : () => setLeaveConfirm(true)}
           actions={matchOver ? <SettingsButton /> : battleActions}
@@ -681,7 +792,17 @@ export default function OnlineApp({ onExit }) {
               onCancel={() => setSurrenderConfirm(false)}
             />
           )}
-          {matchOver && (
+          {matchOver && match.daily && match.dailyResult && (
+            <DailyResult
+              // a fresh fetch of the leaderboard for every finished attempt
+              key={room.code + ':' + (match.daily.id) + ':' + (gameState.moveHistory?.length ?? 0) + ':' + (match.lastRoundResult?.type ?? '')}
+              spec={match.daily}
+              result={match.dailyResult}
+              onAgain={() => getSocket().emit('rematch')}
+              onMenu={handleLeave}
+            />
+          )}
+          {matchOver && !match.daily && (
             <ResultModal
               title={t(outcome === 'win' ? 'online.victory' : outcome === 'loss' ? 'online.defeat' : 'summary.drawTitle')}
               reason={resultLine(match.lastRoundResult)}
@@ -704,7 +825,7 @@ export default function OnlineApp({ onExit }) {
           )}
         </GameView>
       </PageTransition>
-      {leaveModal}
+      {leaveModal}{dailyRules}
     </>
   )
 }

@@ -13,4 +13,6 @@
 // Entries are tied to a `version`, not a date — bump by 1 for each new
 // entry (highest version = top of the array = newest). Versions are just a
 // running counter, not semver; no need to reason about major/minor/patch.
-export const PATCH_NOTES = []
+export const PATCH_NOTES = [
+  { id: 'daily-challenge', version: 1, glyph: '🏆', accent: 'var(--c-tile-daily)' },
+]

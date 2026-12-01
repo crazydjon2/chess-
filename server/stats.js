@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS rounds (
   round       INTEGER NOT NULL,
   ended_at    INTEGER NOT NULL,
   balance_ver TEXT    NOT NULL,
-  mode        TEXT    NOT NULL,   -- 'pvp' | 'bot'
+  mode        TEXT    NOT NULL,   -- 'pvp' | 'bot' | 'daily'
   result_type TEXT    NOT NULL,   -- king_captured | timeout | surrender | draw | ... | abandoned
   winner      TEXT,               -- 'white' | 'black' | NULL
   data        TEXT    NOT NULL    -- full JSON record, see buildRoundRecord
@@ -112,7 +112,7 @@ export function buildRoundRecord(room, match, result, now = Date.now()) {
     balanceVer: BALANCE_VERSION,
     endedAt: now,
     durationMs: match.battleStartedAt ? now - match.battleStartedAt : null,
-    mode: room.bot ? 'bot' : 'pvp',
+    mode: room.daily ? 'daily' : room.bot ? 'bot' : 'pvp',
     board: match.boardPattern?.id ?? null,
     firstColor: draft?.firstColor ?? null,
     result: { type: result.type, reason: result.reason ?? null, winner: result.winner ?? null },

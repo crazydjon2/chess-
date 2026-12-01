@@ -40,7 +40,7 @@ function markPatchSeen() {
 // browser and room, and does its own inner page transitions there. Any
 // unknown path falls back to the menu.
 function modeFor(pathname) {
-  if (pathname === '/online' || pathname.startsWith('/room/')) return 'online'
+  if (pathname === '/online' || pathname === '/daily' || pathname.startsWith('/room/')) return 'online'
   if (pathname === '/sandbox') return 'sandbox'
   return null
 }
@@ -95,6 +95,7 @@ export default function App() {
               onQuickMatch={() => navigate('/online', { state: { quick: true } })}
               onPlayOnline={() => navigate('/online')}
               onPlayBot={() => navigate('/online', { state: { bot: true } })}
+              onDaily={() => navigate('/daily')}
               onOpenPatchNotes={openPatchNotes}
               unseenPatch={unseenPatch}
             />

@@ -27,6 +27,8 @@ export default function GameView({
   actions, onBack, logButton = true,
   hand, finished = false,
   boardOverlay, children,
+  roundsToWin = 2,
+  badge, screenClass = '', // daily challenge: header badge + its theme class
   intro = false, // just came from recruit: soft swap of the panels + "Бой!" splash
 }) {
   const [logSheet, setLogSheet] = useState(false)
@@ -63,6 +65,7 @@ export default function GameView({
       inCheck={inCheck && gameState.turn === color}
       clock={clockFor(color)}
       score={scores?.[color] ?? 0}
+      roundsToWin={roundsToWin}
       cards={side === 'opp' ? oppCards : undefined}
       cardsOnDesktop={false}
       captured={getCaptured(gameState, other(color))}
@@ -110,7 +113,8 @@ export default function GameView({
   return (
     <MatchLayout
       phase={phase}
-      className={intro ? 'intro' : ''}
+      className={`${intro ? 'intro' : ''} ${screenClass}`}
+      badge={badge}
       title={title}
       round={round}
       boardPattern={boardPattern}

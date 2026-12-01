@@ -43,7 +43,8 @@
 .og-board {
   --cell: 86px;
   position: absolute; left: 70px; top: 120px;
-  width: calc(var(--cell) * 5); height: calc(var(--cell) * 5);
+  /* + the 12px frame padding on each side, so a square is exactly one --cell */
+  width: calc(var(--cell) * 5 + 24px); height: calc(var(--cell) * 5 + 24px);
   display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 12px; border-radius: 22px;
   background: var(--board-frame);
@@ -64,7 +65,6 @@
   left: calc(12px + var(--c) * var(--cell)); top: calc(12px + var(--r) * var(--cell));
   width: var(--cell); height: var(--cell);
   display: grid; place-items: center;
-  transform: rotate(7deg); /* stand upright on the rotated board */
 }
 .og-pc { z-index: 2; }
 .og-pc .pz { filter: drop-shadow(0 4px 0 rgba(30, 15, 10, 0.35)); }
