@@ -23,28 +23,12 @@ dist-ssr
 *.sln
 *.sw?
 
-# Tool output (balance lab / UI tester reports)
-tools/balance/reports/
-tools/ui-e2e/reports/
-
 # Balance telemetry DB (server/stats.js)
 server/data/
-tools/stats/reports/
-tools/trailer/footage/
-tools/trailer/footage-desktop/
-tools/trailer/.frames/
-tools/trailer/out/
-# third-party SFX (Pixabay forbids redistributing the raw files; see sfx/LICENSES.md)
-tools/trailer/sfx/pixabay/
-tools/trailer/sfx/kenney/
-tools/trailer/sfx/music/
 
-# Downloaded prod stats DB snapshots (visitor ids, feedback text)
-analytics/
-
-# Research notes and reports (deep-research output, not code)
-reports/
-research_notes/
+# Everything that is not the game or its deploy: promo, test tools, reports,
+# mockups, research, stats snapshots. New files of that kind go there too.
+/local/
 
 # Debug screenshots
 repro*.png

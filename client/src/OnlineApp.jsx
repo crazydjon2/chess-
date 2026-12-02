@@ -273,7 +273,9 @@ export default function OnlineApp({ onExit }) {
     setRoom({ code: res.code, color: res.color, host: res.host, visibility: res.visibility, quick: !!res.quick, players: res.players })
     setPhase(prev => (prev === 'match' ? prev : 'waiting'))
     // A daily room lives at /daily — that's the address worth sharing.
-    if (res.daily) navigate('/daily', { replace: true })
+    // Already there: leave the history entry alone — the match may have arrived
+    // before this reply and put its back-guard on it (see dailyGuard).
+    if (res.daily) { if (window.location.pathname !== '/daily') navigate('/daily', { replace: true }) }
     else navigate(`/room/${res.code}`, { replace: urlCode === res.code })
   }
 
@@ -364,11 +366,13 @@ export default function OnlineApp({ onExit }) {
   // on top: popping it asks first (and puts it back), like /room/:code does.
   const dailyGuard = !!location.state?.dailyGuard
   const dailyLive = !!match?.daily && phase === 'match' && match.phase !== 'match_over'
-  const dailyGuardArmedRef = useRef(false)
+  const hadDailyGuardRef = useRef(false)
   useEffect(() => {
+    // only losing the guard entry during play is a "back" press
+    const popped = hadDailyGuardRef.current && !dailyGuard
+    hadDailyGuardRef.current = dailyGuard
     if (!onDailyPath || !dailyLive || dailyGuard) return
-    if (dailyGuardArmedRef.current) setLeaveConfirm(true)
-    dailyGuardArmedRef.current = true
+    if (popped) setLeaveConfirm(true)
     navigate('/daily', { state: { dailyGuard: true } })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onDailyPath, dailyLive, dailyGuard])

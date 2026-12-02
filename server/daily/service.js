@@ -3,10 +3,11 @@
 //
 // Days are built by validate.js's buildDay (AI self-play, seconds to a
 // couple of minutes) in a worker thread so games never stall. A built day
-// is stored and never rebuilt — everyone plays exactly the same day even
+// is stored and never rebuilt once it has started — everyone plays the same day even
 // across deploys. Without a DB (STATS=off) everything lives in memory.
 import { Worker } from 'worker_threads'
 import { dayKey, dayNumber } from '../../client/src/game/daily.js'
+import { GENERATOR_VERSION } from './generate.js'
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS daily_days (
@@ -43,6 +44,7 @@ function memoryStore() {
   return {
     getSpec: key => days.get(key) ?? null,
     putSpec: (key, spec) => { if (!days.has(key)) days.set(key, spec) },
+    dropStale: (after, v) => { for (const [k, s] of days) if (k > after && s.v !== v) days.delete(k) },
     getRow: (key, vid) => results.get(key)?.get(vid) ?? null,
     putRow: (row) => {
       if (!results.has(row.day)) results.set(row.day, new Map())
@@ -58,6 +60,7 @@ function sqlStore(db) {
   const q = {
     getSpec: db.prepare('SELECT spec FROM daily_days WHERE day = ?'),
     putSpec: db.prepare('INSERT OR IGNORE INTO daily_days (day, spec, created_at) VALUES (?, ?, ?)'),
+    dropStale: db.prepare("DELETE FROM daily_days WHERE day > ? AND json_extract(spec, '$.v') IS NOT ?"),
     getRow: db.prepare('SELECT * FROM daily_results WHERE day = ? AND vid = ?'),
     putRow: db.prepare(`INSERT INTO daily_results (day, vid, name, best, spent, moves, attempts, wins, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -69,6 +72,7 @@ function sqlStore(db) {
   return {
     getSpec: key => { const r = q.getSpec.get(key); return r ? JSON.parse(r.spec) : null },
     putSpec: (key, spec) => q.putSpec.run(key, JSON.stringify(spec), Date.now()),
+    dropStale: (after, v) => q.dropStale.run(after, v),
     getRow: (key, vid) => q.getRow.get(key, vid) ?? null,
     putRow: r => q.putRow.run(r.day, r.vid, r.name, r.best, r.spent, r.moves, r.attempts, r.wins, r.updatedAt ?? Date.now()),
     rows: key => q.rows.all(key),
@@ -157,6 +161,7 @@ export function createDailyService({ db = null, build = null, log = console.log,
 
   function ensureAhead(now = Date.now()) {
     const today = dayKey(now)
+    store.dropStale(today, GENERATOR_VERSION) // future days from an older generator
     for (let i = 0; i <= AHEAD; i++) ensure(shiftDay(today, i)).catch(e => log('[daily] build failed:', e))
   }
 
@@ -196,7 +201,7 @@ export function createDailyService({ db = null, build = null, log = console.log,
       number: dayNumber(key),
       players: rows.length,
       finishers: ranked.length,
-      top: ranked.slice(0, top).map((r, i) => ({ rank: i + 1, name: r.name, score: r.best, spent: r.spent, moves: r.moves, me: r.vid === vid })),
+      top: ranked.slice(0, top).map((r, i) => ({ rank: i + 1, name: r.name, score: r.best, me: r.vid === vid })),
       me: mine ? { best: mine.best, spent: mine.spent, moves: mine.moves, attempts: mine.attempts, wins: mine.wins, rank } : null,
       ...streakInfo(vid ? store.daysWon(vid) : [], today), // streak always up to today
     }

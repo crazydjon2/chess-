@@ -43,8 +43,9 @@ function botSocket(room) {
 // Daily challenge: the player is always white, the bot plays the day's
 // fixed enemy army (it never recruits — see client/src/game/daily.js) at the
 // same strength the day was validated against (server/daily/validate.js).
+const dailyLevel = spec => spec.botLevel ?? 'normal' // days built before botLevel existed
 export function createDailyRoom(io, socket, { name, spec }) {
-  return createBotRoom(io, socket, { level: 'normal', color: 'white', name, daily: spec })
+  return createBotRoom(io, socket, { level: dailyLevel(spec), color: 'white', name, daily: spec })
 }
 
 export function createBotRoom(io, socket, { level, color, name, daily = null } = {}) {
@@ -102,6 +103,8 @@ function act(io, room) {
   const roundKey = `${room.matchId}:${m.round}`
   if (bot.round !== roundKey) {
     bot.round = roundKey
+    // "Again" after midnight moves the room to a new day
+    if (room.daily) bot.cfg = BOT_LEVELS[dailyLevel(room.daily)]
     bot.draftState = {}
     bot.mem = newMemory()
     bot.draftPolicy = resolveDraftPolicy(bot.cfg.drafts[Math.floor(Math.random() * bot.cfg.drafts.length)])

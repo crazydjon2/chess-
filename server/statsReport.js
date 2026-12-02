@@ -1,5 +1,5 @@
 // Balance report from REAL games (rows recorded by stats.js). Used by the
-// CLI (tools/stats/run.js → npm run stats) and by the server's /admin/stats.
+// CLI (local/stats/run.js) and by the server's /admin/stats.
 import { BALANCE_VERSION } from './stats.js'
 import { esc, num, pct, date, table, bar, page } from './reportKit.js'
 import { CARD_DEFS } from '../client/src/game/cards.js'

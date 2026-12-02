@@ -1,5 +1,5 @@
 // Balance telemetry: one row per finished (or abandoned) round, written to a
-// local SQLite file. Read back by tools/stats (npm run stats).
+// local SQLite file. Read back by server/statsReport.js (/admin/stats).
 //
 // Uses Node's built-in node:sqlite (no native deps). Disabled with STATS=off;
 // file location via STATS_DB (default server/data/stats.db).

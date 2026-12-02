@@ -36,14 +36,15 @@ function recruit(spec, rng, persona) {
 }
 
 // One full game; the result as dailyScore reports it.
-export function playDaily(spec, rng, persona = 'aggro', strength = 'normal') {
+export function playDaily(spec, rng, persona = 'aggro', strength = 'normal', enemyStrength = strength) {
   const ds = recruit(spec, rng, persona)
   let gs = createDailyBattle(spec, ds, 0)
   const mem = { white: newMemory(), black: newMemory() }
-  const cfg = STRENGTHS[strength]
+  const cfgs = { [DAILY_PLAYER]: STRENGTHS[strength], [DAILY_ENEMY]: STRENGTHS[enemyStrength] }
   let result = null
   for (let ply = 0; ply < MAX_PLIES && !result; ply++) {
     const me = gs.turn
+    const cfg = cfgs[me]
     const { view, ghosts } = perceive(gs, me, mem[me])
     const d = decide(view, me, mem[me], cfg, rng)
     if (d.card) {
@@ -76,7 +77,7 @@ export function tuneBudget(day, { log = () => {} } = {}) {
     const scores = []
     for (let i = 0; i < GAMES && wins < NEED_WINS && losses <= GAMES - NEED_WINS; i++) {
       const rng = mulberry32(hashSeed(`${day.id}:${factor}:${i}`))
-      const r = playDaily(spec, rng, PERSONAS[i % PERSONAS.length])
+      const r = playDaily(spec, rng, PERSONAS[i % PERSONAS.length], spec.botLevel)
       if (r.won) { wins++; scores.push(r.score) } else losses++
     }
     log(`  factor ${factor}: ${wins} wins / ${wins + losses}`)

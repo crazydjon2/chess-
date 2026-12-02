@@ -390,24 +390,20 @@ export function DailyTable({ board }) {
         ? <div className="dl-top-empty">{t('daily.noneYet')}</div>
         : (
           <ol className="dl-top-list">
-            {top.map(r => <TableRow key={r.rank} rank={r.rank} name={r.name || t('daily.anon')} spent={r.spent} moves={r.moves} score={r.score} me={r.me} />)}
+            {top.map(r => <TableRow key={r.rank} rank={r.rank} name={r.name || t('daily.anon')} score={r.score} me={r.me} />)}
             {mineBelow && <li className="dl-top-gap" aria-hidden="true">···</li>}
-            {mineBelow && <TableRow rank={me.rank} name={t('common.you')} spent={me.spent} moves={me.moves} score={me.best} me />}
+            {mineBelow && <TableRow rank={me.rank} name={t('common.you')} score={me.best} me />}
           </ol>
         )}
     </section>
   )
 }
 
-function TableRow({ rank, name, spent, moves, score, me }) {
+function TableRow({ rank, name, score, me }) {
   return (
     <li className={`dl-tr${me ? ' me' : ''}${rank <= 3 ? ' m' + rank : ''}`}>
       <span className="dl-tr-rank">{rank}</span>
       <span className="dl-tr-name">{name}</span>
-      <span className="dl-tr-facts">
-        <span><span className="ui-coin sm" />{spent}</span>
-        <span><Piece type="pawn" color="white" size={14} thin />{moves}</span>
-      </span>
       <b className="dl-tr-score">{score}</b>
     </li>
   )

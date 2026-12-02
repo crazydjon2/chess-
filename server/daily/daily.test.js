@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { generateCandidate, withBudget, enemyValue, MOD_IDS, modsFor, modGroup, themeFor } from './generate.js'
+import { GENERATOR_VERSION, generateCandidate, withBudget, enemyValue, MOD_IDS, modsFor, modGroup, themeFor } from './generate.js'
 import { createDailyService, streakOf, streakInfo } from './service.js'
 import { createDailyMatch, tryDraftPick, tryDraftDone, applyRoundResult } from '../matchEngine.js'
 import { createDailyDraft, createDailyBattle, dailyScore, dailyPoints, dayNumber, SPEED_PAR } from '../../client/src/game/daily.js'
@@ -167,6 +167,18 @@ describe('daily service', () => {
     const svc = createDailyService({ build: async key => { if (n++ === 0) throw new Error('worker died'); return { ...day(), id: key } }, log: () => {} })
     await expect(svc.ensure('2026-12-03')).rejects.toThrow('worker died')
     await expect(svc.ensure('2026-12-04')).resolves.toMatchObject({ id: '2026-12-04' })
+  })
+
+  it('rebuilds future days of an older generator, never today', async () => {
+    let v = GENERATOR_VERSION - 1
+    const svc = createDailyService({ build: async key => ({ ...day(), id: key, v }), log: () => {} })
+    const now = Date.parse('2026-12-03T10:00:00Z')
+    await svc.ensure('2026-12-03')
+    await svc.ensure('2026-12-04')
+    v = GENERATOR_VERSION
+    svc.ensureAhead(now)
+    expect((await svc.ensure('2026-12-04')).v).toBe(GENERATOR_VERSION)
+    expect(svc.today(now).v).toBe(GENERATOR_VERSION - 1)
   })
 
   it('keeps each player\'s best and ranks more points first', () => {

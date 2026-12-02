@@ -1,14 +1,8 @@
 **/node_modules
 client/dist
-client/design
 client/*.png
-tools
-!tools/balance/lib
-!tools/balance/values.json
 server/data
 .git
 .claude
 **/*.test.js
-analytics
-reports
-research_notes
+local

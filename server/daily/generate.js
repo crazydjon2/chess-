@@ -7,7 +7,11 @@ import { SHOP_PRICES } from '../../client/src/game/economy.js'
 import { CARD_DEFS } from '../../client/src/game/cards.js'
 import { mulberry32 } from '../../tools/balance/lib/rng.js'
 
-export const GENERATOR_VERSION = 3
+// Bump to have days that haven't started yet rebuilt (service.js ensureAhead).
+export const GENERATOR_VERSION = 4
+// Who plays the enemy army (bot.js BOT_LEVELS). Stored with the day, so a
+// change never hits a leaderboard that's already running.
+const BOT_LEVEL = 'strong'
 
 const CARD_IDS = Object.keys(CARD_DEFS)
 const PIECES = ['pawn', 'knight', 'bishop', 'rook', 'queen']
@@ -373,6 +377,7 @@ export function generateCandidate(key, attempt = 0) {
   const board = pickBoard(rng)
   const day = {
     v: GENERATOR_VERSION,
+    botLevel: BOT_LEVEL,
     id: key,
     board,
     enemy: { ...enemyArmy(rng, board, key), cards: [] },
