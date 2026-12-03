@@ -84,8 +84,7 @@ function rawMaterial(gs, color) {
   return s
 }
 
-// `mem` is the AI's own memory across the game (e.g. which of its pieces an
-// unseen enemy meteor was most likely aimed at).
+// `mem` is the AI's own memory across the game (nothing here needs it yet).
 export function evaluate(gs, me, mem = {}, V = DEFAULT_VALUES) {
   const them = opp(me)
   let s = 0
@@ -111,10 +110,8 @@ export function evaluate(gs, me, mem = {}, V = DEFAULT_VALUES) {
   // right now), never assumed here — so rule changes (e.g. kings immune)
   // are picked up automatically.
   for (const m of gs.meteors ?? []) {
-    // Unseen enemy meteor: assume it's aimed at the piece of ours it would
-    // hurt most when it appeared (see likeliestMeteorTarget) — still there?
-    // then that's the danger, and stepping off removes it.
-    const square = m.hidden ? (gs.pieces[mem.lastMeteorAim]?.color === me ? mem.lastMeteorAim : null) : m.square
+    // (an unseen enemy one stands where perception.js guesses it was aimed)
+    const { square } = m
     if (!square) continue
     const victim = gs.pieces[square]
     if (!victim || victim.color === 'neutral') continue
@@ -126,27 +123,26 @@ export function evaluate(gs, me, mem = {}, V = DEFAULT_VALUES) {
     s += sign * loss * stuck * (m.turnsLeft <= 1 ? 0.8 : 0.5)
   }
   for (const mine of gs.mines ?? []) {
-    if (mine.owner !== me || !mine.square) continue
+    if (!mine.square) continue
     // Worth something if an enemy piece can actually walk onto it.
     let best = 0
     for (const sq in gs.pieces) {
       const p = gs.pieces[sq]
-      if (p.color !== them) continue
+      if (p.color !== opp(mine.owner)) continue
       if (chess.getLegalMoves(gs, sq).includes(mine.square)) best = Math.max(best, p.type === 'king' ? 4 : pieceValue(p, V))
     }
-    s += 0.12 * best + 0.15
+    s += (mine.owner === me ? 1 : -1) * (0.12 * best + 0.15)
   }
   // Fog: the opponent can't aim at what it can't see — a hidden piece
   // that's under attack is effectively out of reach, and a hidden king
-  // can't be hunted directly. (Only our OWN zones are known in full; the
-  // opponent's hide their pieces from this very view already.)
+  // can't be hunted directly. Same for theirs, at the squares we believe in.
   for (const z of gs.fogZones ?? []) {
-    if (z.owner !== me) continue
+    const [sign, hunters] = z.owner === me ? [1, theirs] : [-1, mine]
     for (const sq of z.cells) {
       const p = gs.pieces[sq]
-      if (!p || p.color !== me) continue
+      if (!p || p.color !== z.owner) continue
       const v = p.type === 'king' ? 3 : pieceValue(p, V)
-      s += 0.12 * v + (theirs.map.has(sq) ? 0.45 * v : 0)
+      s += sign * (0.12 * v + (hunters.map.has(sq) ? 0.45 * v : 0))
     }
   }
   // Cards still in hand have option value — so the AI only spends one when
@@ -173,20 +169,6 @@ function strikeLoss(gs, m, victim, V) {
 export const HAND_VALUE = 0.6
 export function handValue(gs, color) {
   return HAND_VALUE * (gs.cards?.[color]?.hand?.length ?? 0)
-}
-
-// Which of `me`'s pieces an enemy meteor that just appeared is most likely
-// aimed at: the one a strike would hurt most, as the engine itself rules it
-// (so e.g. kings being immune is respected automatically).
-export function likeliestMeteorTarget(gs, me, V = DEFAULT_VALUES) {
-  let best = null, bestLoss = 0
-  for (const sq in gs.pieces) {
-    const p = gs.pieces[sq]
-    if (p.color !== me) continue
-    const loss = strikeLoss(gs, { owner: opp(me), square: sq, turnsLeft: 1 }, p, V)
-    if (loss > bestLoss) { bestLoss = loss; best = sq }
-  }
-  return best
 }
 
 // Endgame drive: with a clear material edge, close in on the enemy king and

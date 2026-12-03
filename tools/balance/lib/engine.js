@@ -72,15 +72,14 @@ export function quickCard(gs, color, cardId, target) {
 // per-move upkeep (unstable shifts, meteor countdowns, fog, freezing) —
 // how the AI sees what a delayed card will have done by the opponent's
 // turn (e.g. which type a cursed piece turns into) before choosing it.
+// It is a real move by a dummy piece standing nowhere, so whatever upkeep
+// applyMove does (now or for future cards) happens here too.
+const NOWHERE = '-0'
 export function advanceOnePly(gs, mover) {
-  let pieces = chess.unfreezeColor(gs.pieces, mover)
-  const m = chess.tickMeteors(pieces, gs.meteors, mover)
-  pieces = chess.tickUnstablePieces(m.pieces)
-  return {
-    ...gs, pieces, meteors: m.meteors,
-    fogZones: chess.tickFogZones(gs.fogZones, mover),
-    turn: opp(mover), cardPlayedThisTurn: false,
-  }
+  const pass = { type: 'pass', color: mover, hp: 1 }
+  const next = quickMove({ ...gs, turn: mover, pieces: { ...gs.pieces, [NOWHERE]: pass } }, NOWHERE, NOWHERE)
+  const { [NOWHERE]: _, ...pieces } = next.pieces
+  return { ...next, pieces, moveHistory: gs.moveHistory, halfMoveClock: gs.halfMoveClock }
 }
 
 // Terminal check used inside search (cheap subset of getGameResult): a

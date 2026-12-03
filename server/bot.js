@@ -6,18 +6,50 @@
 // Its brain is the balance lab's AI (tools/balance/lib/ai): the same
 // search, card playbook, human-style drafting and placement, seeing only
 // what a player would (the server's redacted view + a person's memory).
+import { Worker } from 'worker_threads'
 import * as rooms from './rooms.js'
-import { decide, searchMoves, STRENGTHS } from '../tools/balance/lib/ai/search.js'
 import { resolveDraftPolicy } from '../tools/balance/lib/ai/draftAI.js'
 import { squareForPick, kingSquareFor } from '../tools/balance/lib/ai/placementAI.js'
 import { defaultKingSquare } from '../client/src/game/draftEngine.js'
-import { newMemory, perceive, relook } from '../tools/balance/lib/ai/perception.js'
+import { newMemory, perceive } from '../tools/balance/lib/ai/perception.js'
 import { evaluate } from '../tools/balance/lib/ai/eval.js'
 
 export const BOT_LEVELS = {
   weak: { strength: 'weak', drafts: ['randomPieces'], smartPlacement: false, think: [700, 1300] },
   normal: { strength: 'normal', drafts: ['human:defensive', 'human:control', 'human:aggro'], smartPlacement: true, think: [500, 1000] },
   strong: { strength: 'strong', drafts: ['human:aggro', 'human:control', 'human:defensive'], smartPlacement: true, think: [400, 800] },
+}
+
+// All bot games share one thinking thread. It starts with the first bot move
+// and is replaced if it ever dies (the moves it held are simply asked again).
+let worker = null
+let lastJob = 0
+const jobs = new Map() // id -> { resolve, reject }
+
+function think(job, worlds, color, bot) {
+  if (!worker) {
+    const w = worker = new Worker(new URL('./botWorker.js', import.meta.url))
+    w.unref()
+    w.on('message', ({ id, res, error }) => {
+      const j = jobs.get(id)
+      jobs.delete(id)
+      if (error) j?.reject(new Error(error))
+      else j?.resolve(res)
+    })
+    const died = e => {
+      if (worker !== w) return
+      worker = null
+      for (const j of jobs.values()) j.reject(e instanceof Error ? e : new Error(`bot worker exited (${e})`))
+      jobs.clear()
+    }
+    w.on('error', died)
+    w.on('exit', died)
+  }
+  return new Promise((resolve, reject) => {
+    const id = ++lastJob
+    jobs.set(id, { resolve, reject })
+    worker.postMessage({ id, job, worlds: worlds.slice(0, 8), color, mem: {}, strength: bot.cfg.strength })
+  })
 }
 
 const opp = c => (c === 'white' ? 'black' : 'white')
@@ -77,21 +109,30 @@ export function createBotRoom(io, socket, { level, color, name, daily = null } =
 // pause, so the human sees each action land separately.
 export function onRoomUpdate(io, room) {
   const bot = room.bot
-  if (!bot || bot.busy) return
+  if (!bot) return
+  // Its own broadcasts land here too while it acts; it looks again anyway.
+  if (bot.busy) return
   if (bot.timer) clearTimeout(bot.timer)
   const [lo, hi] = bot.cfg.think
-  bot.timer = setTimeout(() => {
+  bot.timer = setTimeout(async () => {
     bot.timer = null
     bot.busy = true
-    let acted = false
-    try { acted = act(io, room) } catch (e) { console.error('[bot]', e) } finally { bot.busy = false }
-    // its own broadcasts were ignored while busy — if it did something, look
-    // again (it may be its turn once more, e.g. drafting after the human is done)
-    if (acted) onRoomUpdate(io, room)
+    let again = false
+    try {
+      again = await act(io, room)
+      bot.fails = 0
+    } catch (e) {
+      console.error('[bot]', e)
+      bot.fails = (bot.fails ?? 0) + 1
+      again = bot.fails < 3
+    } finally { bot.busy = false }
+    // updates were ignored while busy — if it did something, look again (it
+    // may be its turn once more, e.g. drafting after the human is done)
+    if (again) onRoomUpdate(io, room)
   }, lo + Math.random() * (hi - lo))
 }
 
-function act(io, room) {
+async function act(io, room) {
   const m = room.match
   const bot = room.bot
   const color = seatColor(room)
@@ -126,7 +167,7 @@ function act(io, room) {
     const item = bot.draftPolicy(ds, color, bot.draftState, bot.rng, { pattern: m.boardPattern })
     const now = room.match?.draft
     if (item?.kind === 'piece' && now?.placed) {
-      item.square = squareForPick(m.boardPattern, color, now.placed[color], now.placed[opp(color)], item.pieceType, bot.rng, smart)
+      item.square = squareForPick(m.boardPattern, color, now.placed[color], now.placed[opp(color)], item.pieceType, bot.rng, { ...smart, oppCards: now.picks[opp(color)].cards })
     }
     sock.lastError = null
     if (item) rooms.handleDraftPick(io, sock, item)
@@ -137,24 +178,29 @@ function act(io, room) {
 
   if (m.phase !== 'battle') return false
   const gs = m.gameState
-  const cfg = STRENGTHS[bot.cfg.strength]
 
   // The human offered a draw: take it only when clearly worse off.
   if (gs.drawOffer && gs.drawOffer !== color) {
-    const { view } = perceive(gs, color, bot.mem)
+    const [view] = perceive(gs, color, bot.mem, bot.rng)
     rooms.handleAnswerDraw(io, sock, { accept: evaluate(view, color, bot.mem) < -2.5 })
     return true
   }
   if (gs.turn !== color) return false
 
-  const { view, ghosts } = perceive(gs, color, bot.mem)
-  const d = decide(view, color, bot.mem, cfg, bot.rng)
+  const worlds = perceive(gs, color, bot.mem, bot.rng)
+  // Thinking takes a while; if the game moved on meanwhile (draw offer,
+  // surrender, a new match), drop the answer and look again.
+  const gone = seen => room.match?.gameState !== seen || room.match.phase !== 'battle' || !rooms.getRoomByCode(room.code)
+  const d = await think('decide', worlds, color, bot)
+  if (gone(gs)) return true
   let moves = d.moves
   if (d.card) {
     rooms.handlePlayCard(io, sock, { cardId: d.card.cardId, target: d.card.target })
     const now = room.match
     if (!now || now.phase !== 'battle') return true // the card ended the round
-    moves = searchMoves(relook(now.gameState, color, ghosts), color, bot.mem, cfg, bot.rng).moves
+    const after = now.gameState
+    moves = (await think('moves', perceive(after, color, bot.mem, bot.rng), color, bot)).moves
+    if (gone(after)) return true
   }
   for (const mv of moves ?? []) {
     sock.lastError = null

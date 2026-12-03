@@ -8,7 +8,7 @@ import { tryMove, tryPlayCard } from '../gameEngine.js'
 import { humanDrafter } from '../../tools/balance/lib/ai/draftAI.js'
 import { squareForPick, kingSquareFor } from '../../tools/balance/lib/ai/placementAI.js'
 import { decide, searchMoves, STRENGTHS } from '../../tools/balance/lib/ai/search.js'
-import { newMemory, perceive, relook } from '../../tools/balance/lib/ai/perception.js'
+import { newMemory, perceive } from '../../tools/balance/lib/ai/perception.js'
 import { mulberry32 } from '../../tools/balance/lib/rng.js'
 import { generateCandidate, withBudget, hashSeed } from './generate.js'
 
@@ -27,7 +27,7 @@ function recruit(spec, rng, persona) {
   ds = submitPick(ds, me, { kind: 'piece', pieceType: 'king', square: ksq }, 0).draftState
   for (let guard = 0; guard < 60 && !isDraftComplete(ds); guard++) {
     const item = policy(ds, me, st, rng, { pattern: spec.board })
-    if (item?.kind === 'piece') item.square = squareForPick(spec.board, me, ds.placed[me], ds.placed[DAILY_ENEMY], item.pieceType, rng)
+    if (item?.kind === 'piece') item.square = squareForPick(spec.board, me, ds.placed[me], ds.placed[DAILY_ENEMY], item.pieceType, rng, { oppCards: ds.picks[DAILY_ENEMY].cards })
     let res = item ? submitPick(ds, me, item, 0) : submitDone(ds, me, 0)
     if (res.error) res = submitDone(ds, me, 0)
     ds = res.draftState
@@ -45,8 +45,8 @@ export function playDaily(spec, rng, persona = 'aggro', strength = 'normal', ene
   for (let ply = 0; ply < MAX_PLIES && !result; ply++) {
     const me = gs.turn
     const cfg = cfgs[me]
-    const { view, ghosts } = perceive(gs, me, mem[me])
-    const d = decide(view, me, mem[me], cfg, rng)
+    const worlds = perceive(gs, me, mem[me], rng)
+    const d = decide(worlds, me, mem[me], cfg, rng)
     if (d.card) {
       const r = tryPlayCard(gs, me, d.card.cardId, d.card.target)
       if (!r.error) {
@@ -54,7 +54,7 @@ export function playDaily(spec, rng, persona = 'aggro', strength = 'normal', ene
         if (r.result) { result = r.result; break }
       }
     }
-    const moves = d.moves ?? searchMoves(relook(gs, me, ghosts), me, mem[me], cfg, rng).moves
+    const moves = d.moves ?? searchMoves(perceive(gs, me, mem[me], rng), me, mem[me], cfg, rng).moves
     let moved = false
     for (const mv of moves ?? []) {
       const r = tryMove(gs, me, mv.from, mv.to, 'queen', 0)

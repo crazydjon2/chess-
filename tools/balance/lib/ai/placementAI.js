@@ -5,6 +5,7 @@
 // real game has no fixed order — that's exactly what this lets us probe).
 import { boards, placement, chess, buildBattle, opp, col, rnk, dist } from '../engine.js'
 import { pieceValue } from './eval.js'
+import { strikes } from './search.js'
 
 function homeSquares(pattern, color) {
   const [lo, hi] = boards.homeRanks(pattern.rows, color)
@@ -147,16 +148,24 @@ export function placeAgainst(pattern, me, pieces, oppMap, rng, { smart = true, s
 // what both sides already have standing. Plans the whole current army with
 // placeAgainst and takes the square it gives the new piece among the ones
 // still free; falls back to a random free home square.
-export function squareForPick(pattern, me, placedMine, placedOpp, pieceType, rng, { smart = true } = {}) {
+// `oppCards` = card ids the opponent has bought so far: if one of them would
+// let it take our king on its first turn, the piece goes where it stops that.
+export function squareForPick(pattern, me, placedMine, placedOpp, pieceType, rng, { smart = true, oppCards = [] } = {}) {
   const free = homeSquares(pattern, me).filter(sq => !placedMine[sq])
   if (free.length === 0) return null
+  let best = free[Math.floor(rng() * free.length)]
   try {
     const army = [...Object.values(placedMine), pieceType]
     const plan = placeAgainst(pattern, me, army, placedOpp, rng, { smart })
-    const hit = free.find(sq => plan[sq] === pieceType)
-    if (hit) return hit
-  } catch { /* fall through */ }
-  return free[Math.floor(rng() * free.length)]
+    best = free.find(sq => plan[sq] === pieceType) ?? best
+  } catch { /* keep the random one */ }
+  if (!smart || !oppCards.length) return best
+  const kingLost = sq => {
+    const maps = { [me]: { ...placedMine, [sq]: pieceType }, [opp(me)]: placedOpp }
+    const gs = { ...buildBattle(pattern, maps, { [me]: [], [opp(me)]: oppCards }), turn: opp(me) }
+    return strikes(gs, me).some(s => s.s >= 1000)
+  }
+  return kingLost(best) ? free.find(sq => !kingLost(sq)) ?? best : best
 }
 
 // Where the king would like to stand against the opponent's current army

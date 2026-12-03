@@ -136,17 +136,16 @@ const INTENTS = {
       const p = c.gs.pieces[sq]
       if (p.color === c.me && p.type !== 'king' && dist(sq, c.enKing) <= 2) add(sq, 0.25, 'усилить атакующую фигуру')
     }
-    if ((c.gs.meteors ?? []).some(m => m.hidden) && c.memAim) add(c.memAim, 0.45, 'прикрыть от метеора')
+    for (const m of c.gs.meteors ?? []) if (m.owner === c.them && m.square) add(m.square, 0.45, 'прикрыть от метеора')
   },
 }
 
 // Candidate plays proposed by human intents, only for cards in hand and
 // only at targets the game allows. Best reason per (card, target) wins.
-export function playbookCandidates(gs, me, mem = {}) {
+export function playbookCandidates(gs, me) {
   const hand = gs.cards?.[me]?.hand ?? []
   if (!hand.length || gs.cardPlayedThisTurn) return []
   const c = context(gs, me)
-  c.memAim = mem.lastMeteorAim
   const out = new Map()
   for (const id of new Set(hand.map(h => h.id))) {
     const intent = INTENTS[id]
