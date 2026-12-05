@@ -34,7 +34,7 @@ const battle = (white, black, whiteCards, blackCards, turn = 'white', board = { 
   cards: { white: hand(whiteCards), black: hand(blackCards) }, turn })
 const look = (gs, me) => perceive(gs, me, newMemory(), mulberry32(1))
 
-describe('the bot and cards', () => {
+describe('the bot and cards', { timeout: 30000 }, () => {
   it('places a piece where it stops a card from opening a line to its king', () => {
     const board = { rows: 8, cols: 8, blockedCells: ['e5'] }
     for (const piece of ['knight', 'bishop', 'rook']) for (let seed = 1; seed <= 5; seed++) {

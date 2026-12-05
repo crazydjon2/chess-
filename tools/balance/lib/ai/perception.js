@@ -14,6 +14,7 @@
 // would most want them, judged from their side of the board.
 import { viewFor, opp, chess, cards, cardEffects } from '../engine.js'
 import { likelyTargets } from './search.js'
+import { positionKeys } from './hash.js'
 
 export const MAX_WORLDS = 120
 
@@ -28,8 +29,16 @@ export function perceive(gs, me, mem, rng = Math.random) {
   const view = viewFor(gs, me)
   follow(view, me, mem, rng)
   // (the histories are dead weight in a search that copies states constantly)
-  const worlds = mem.worlds.map(pieces => ({ ...view, pieces, actionLog: [], moveHistory: [] }))
+  const played = playedPositions(view)
+  const worlds = mem.worlds.map(pieces => ({ ...view, pieces, played, actionLog: [], moveHistory: [] }))
   return placeSecrets(worlds, view, me, mem)
+}
+
+// The positions seen since the last capture or pawn move: the search avoids
+// going round in circles through them.
+function playedPositions(view) {
+  return (view.actionLog ?? []).filter(e => e.kind === 'move').slice(-(view.halfMoveClock ?? 0) - 1)
+    .map(e => positionKeys({ pieces: e.snapshot.pieces, turn: opp(e.color), board: view.board }).same)
 }
 
 const GUESSES = 6

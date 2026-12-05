@@ -1,4 +1,5 @@
 import { getValidSquares, UNSTABLE_TYPES } from './chess.js'
+import { random } from './random.js'
 
 function squareCol(sq)  { return sq.charCodeAt(0) - 97 }
 function squareRank(sq) { return parseInt(sq.slice(1), 10) }
@@ -107,7 +108,7 @@ export function applyCardEffect(cardId, gameState, targetSquare, playerColor) {
       const piece = gameState.pieces[targetSquare]
       if (!piece || !UNSTABLE_TYPES.includes(piece.type) || piece.color === 'neutral' || piece.unstable) return gameState
       const pool = UNSTABLE_TYPES.filter(t => t !== piece.type)
-      const nextType = pool[Math.floor(Math.random() * pool.length)]
+      const nextType = pool[Math.floor(random() * pool.length)]
       return {
         ...gameState,
         pieces: {

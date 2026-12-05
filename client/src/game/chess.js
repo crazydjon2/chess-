@@ -1,4 +1,5 @@
 // Chess logic: pseudo-legal generation → legal filtering (king safety) → game result
+import { random } from './random.js'
 
 function squareToPos(sq) {
   return { col: sq.charCodeAt(0) - 97, rank: parseInt(sq.slice(1)) }
@@ -54,20 +55,42 @@ const ROOK_DIRS    = [[0,1],[0,-1],[1,0],[-1,0]]
 const BISHOP_DIRS  = [[1,1],[1,-1],[-1,1],[-1,-1]]
 const QUEEN_DIRS   = [...ROOK_DIRS, ...BISHOP_DIRS]
 const KNIGHT_JUMPS = [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]]
-const KING_DIRS    = QUEEN_DIRS
+const KING_DIRS    = [...QUEEN_DIRS] // (its own list: see geometry)
+
+// Where an empty board would let a piece go from a square, worked out once
+// per board shape and direction set (the AI asks millions of times).
+const geometryCache = new WeakMap() // validSquares -> dirs -> square -> result
+function geometry(validSquares, dirs, sq, compute) {
+  let byDirs = geometryCache.get(validSquares)
+  if (!byDirs) geometryCache.set(validSquares, byDirs = new Map())
+  let bySquare = byDirs.get(dirs)
+  if (!bySquare) byDirs.set(dirs, bySquare = new Map())
+  let found = bySquare.get(sq)
+  if (!found) bySquare.set(sq, found = compute(sq, validSquares, dirs))
+  return found
+}
+
+function computeRays(sq, validSquares, dirs) {
+  const { col, rank } = squareToPos(sq)
+  return dirs.map(([dc, dr]) => {
+    const ray = []
+    for (let c = col + dc, r = rank + dr, t; (t = sqOrNull(c, r, validSquares)); c += dc, r += dr) ray.push(t)
+    return ray
+  })
+}
+
+function computeJumps(sq, validSquares, jumps) {
+  const { col, rank } = squareToPos(sq)
+  return jumps.map(([dc, dr]) => sqOrNull(col + dc, rank + dr, validSquares)).filter(Boolean)
+}
 
 function sliding(pieces, sq, piece, validSquares, dirs) {
-  const { col, rank } = squareToPos(sq)
   const moves = []
-  for (const [dc, dr] of dirs) {
-    let c = col + dc, r = rank + dr
-    while (true) {
-      const target = sqOrNull(c, r, validSquares)
-      if (!target) break
+  for (const ray of geometry(validSquares, dirs, sq, computeRays)) {
+    for (const target of ray) {
       const occ = pieces[target]
       if (occ) { if (occ.color !== piece.color) moves.push(target); break }
       moves.push(target)
-      c += dc; r += dr
     }
   }
   return moves
@@ -127,10 +150,7 @@ export function getFogCaptureSquares(gameState, square) {
 }
 
 function jumpMoves(pieces, sq, piece, validSquares, jumps) {
-  const { col, rank } = squareToPos(sq)
-  return jumps
-    .map(([dc, dr]) => sqOrNull(col + dc, rank + dr, validSquares))
-    .filter(t => t && pieces[t]?.color !== piece.color)
+  return geometry(validSquares, jumps, sq, computeJumps).filter(t => pieces[t]?.color !== piece.color)
 }
 
 function pseudoLegal(gameState, square) {
@@ -294,17 +314,16 @@ export function getGameResult(gameState) {
 // side spends a turn on anything other than moving (freeze has no hook
 // into non-move actions).
 export function unfreezeColor(pieces, color) {
-  let changed = false
-  const next = { ...pieces }
-  Object.keys(next).forEach(sq => {
-    const p = next[sq]
+  let next = pieces
+  for (const sq in pieces) {
+    const p = pieces[sq]
     if (p?.color === color && p?.frozen) {
       const remaining = p.frozen - 1
+      if (next === pieces) next = { ...pieces }
       next[sq] = { ...p, frozen: remaining > 0 ? remaining : false }
-      changed = true
     }
-  })
-  return changed ? next : pieces
+  }
+  return next
 }
 
 // Counts down every active fog zone (smoke_screen) by one turn, dropping
@@ -338,7 +357,7 @@ export const UNSTABLE_TYPES = ['knight', 'bishop', 'rook', 'queen']
 function rollNextType(currentType, remainingAfterThisShift, originalType) {
   if (remainingAfterThisShift - 2 <= 0) return originalType
   const pool = UNSTABLE_TYPES.filter(t => t !== currentType)
-  return pool[Math.floor(Math.random() * pool.length)]
+  return pool[Math.floor(random() * pool.length)]
 }
 
 // Ticks every piece currently marked `.unstable` (see cardEffects.js) by one
@@ -352,12 +371,11 @@ function rollNextType(currentType, remainingAfterThisShift, originalType) {
 // (move, card play, and shop purchase are all "a turn ending", and cards
 // themselves never tick anything).
 export function tickUnstablePieces(pieces) {
-  let changed = false
-  const next = { ...pieces }
-  Object.keys(next).forEach(sq => {
-    const p = next[sq]
-    if (!p?.unstable) return
-    changed = true
+  let next = pieces
+  for (const sq in pieces) {
+    const p = pieces[sq]
+    if (!p?.unstable) continue
+    if (next === pieces) next = { ...pieces }
     const remaining = p.unstable.turnsLeft - 1
     if (remaining <= 0) {
       const { unstable, ...reverted } = p
@@ -375,8 +393,8 @@ export function tickUnstablePieces(pieces) {
     } else {
       next[sq] = { ...p, unstable: { ...p.unstable, turnsLeft: remaining } }
     }
-  })
-  return changed ? next : pieces
+  }
+  return next
 }
 
 // Meteor (see cardEffects.js) detonates after 2 FULL moves have passed
@@ -471,8 +489,8 @@ function triggerMine(pieces, mines, to, landed, moverColor) {
 export function applyMove(gameState, from, to, promotion, now = Date.now()) {
   const piece  = gameState.pieces[from]
   const target = gameState.pieces[to]
-  const movedPieces = { ...gameState.pieces }
-  delete movedPieces[from]
+  const movedPieces = {} // (a copy without `from`: much faster than deleting it)
+  for (const sq in gameState.pieces) if (sq !== from) movedPieces[sq] = gameState.pieces[sq]
 
   const captured = target && target.hp <= 1
   const bounced  = target && target.hp > 1

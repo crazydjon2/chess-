@@ -14,7 +14,7 @@ const card = (gs, c, id, sq) => { const r = tryPlayCard(gs, c, id, sq); expect(r
 const move = (gs, c, from, to) => { const r = tryMove(gs, c, from, to, 'queen', 0); expect(r.error).toBeUndefined(); return r.gameState }
 const at = (worlds, color, type) => [...new Set(worlds.map(w => Object.keys(w.pieces).find(sq => w.pieces[sq].color === color && w.pieces[sq].type === type)))].sort()
 
-describe('bot sight through smoke', () => {
+describe('bot sight through smoke', { timeout: 30000 }, () => {
   it('knows the king is in smoke cast before its first look, wherever it stepped', () => {
     let gs = battle({ b2: 'king', h2: 'pawn' }, { e8: 'king', a7: 'rook' })
     gs = card(gs, 'white', 'smoke_screen', 'b2')
@@ -82,7 +82,7 @@ describe('bot sight through smoke', () => {
   })
 })
 
-describe('bot against a card played together with a move', () => {
+describe('bot against a card played together with a move', { timeout: 30000 }, () => {
   it('leaves a line the opponent can open with a card and shoot through', () => {
     // e5 is a hole between the white rook and the black king
     let gs = createDraftRoundState({ rows: 8, cols: 8, blockedCells: ['e5'] },

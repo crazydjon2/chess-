@@ -8,16 +8,30 @@
 import { chess, cards, opp, legalMoves, quickMove, quickCard, quickTerminal, kingSquare, dist, advanceOnePly } from '../engine.js'
 import { evaluate, pieceValue } from './eval.js'
 import { playbookCandidates } from './playbook.js'
+import { positionKeys } from './hash.js'
+import { forcedWin, alsoWins, canTakeKing } from './mate.js'
 
 const WIN = 100000
+// A taken king scores WIN minus the plies it took: sooner is better for the
+// winner, later for the loser.
+const DECIDED = WIN - 1000
+
+// Search score -> comparable worth: a decided game is worth SURE and a bit more
+// the sooner it ends, so that risks and averages still weigh against it.
+const SURE = 30
+const worth = s => Math.abs(s) > DECIDED ? Math.sign(s) * (SURE + 10 / Math.max(1, WIN - Math.abs(s))) : Math.max(-SURE, Math.min(SURE, s))
 
 export const STRENGTHS = {
-  // depth = full plies searched before quiescence; nodes = per-decision budget;
+  // depth = full plies searched before quiescence, as far as nodes (the
+  // per-decision budget) last: few pieces on the board = a deeper look;
   // worlds = how many possible positions to weigh when smoke hides something
   // replies = opponent card plays weighed against each promising move
+  // scan = budget for trying EVERY card play, theirs against the chosen move
+  // and our own
+  // mate = how many moves ahead a forced king capture, cards included, is seen
   weak:   { depth: 1, nodes: 1500,  qDepth: 2, cardOptions: 3, noise: 0.35, worlds: 2 },
-  normal: { depth: 2, nodes: 10000, qDepth: 4, cardOptions: 5, noise: 0.15, worlds: 4, replies: 3 },
-  strong: { depth: 4, nodes: 25000, qDepth: 4, cardOptions: 6, noise: 0.05, worlds: 8, checks: 2, replies: 6 },
+  normal: { depth: 2, nodes: 10000, qDepth: 4, cardOptions: 5, noise: 0.15, worlds: 4, replies: 3, mate: 2, mateNodes: 5000, scan: 6000 },
+  strong: { depth: 12, nodes: 25000, qDepth: 4, cardOptions: 6, noise: 0.05, worlds: 8, checks: 2, replies: 6, mate: 3, mateNodes: 10000, scan: 20000 },
   // Fuzzing only: near-random play to reach weird positions.
   chaos:  { depth: 1, nodes: 300,   qDepth: 0, cardOptions: 2, noise: 25, cardChance: 0.35, worlds: 1 },
 }
@@ -53,27 +67,29 @@ class Search {
   constructor(me, mem, cfg, rng) {
     this.me = me; this.mem = mem; this.cfg = cfg; this.rng = rng
     this.nodes = 0
+    this.path = [] // positions on the way to the one being looked at
+    this.table = new Map() // position -> { depth, s, kind, best } already searched
     this.hot = new Map() // quiet moves that refuted something before: try early
   }
   out() { return this.nodes > this.cfg.nodes }
 
   // Score from the perspective of the side to move in `gs`.
-  leaf(gs) {
+  leaf(gs, ply) {
     const t = quickTerminal(gs)
-    if (t) return t === 'draw' ? 0 : (t === gs.turn ? WIN : -WIN)
+    if (t) return t === 'draw' ? 0 : (t === gs.turn ? WIN - ply : ply - WIN)
     const e = evaluate(gs, this.me, this.mem)
     return gs.turn === this.me ? e : -e
   }
 
-  quiesce(gs, alpha, beta, qd) {
+  quiesce(gs, alpha, beta, qd, ply) {
     this.nodes++
-    const stand = this.leaf(gs)
-    if (Math.abs(stand) >= WIN || qd <= 0) return stand
+    const stand = this.leaf(gs, ply)
+    if (Math.abs(stand) > DECIDED || qd <= 0) return stand
     if (stand >= beta) return stand
     if (stand > alpha) alpha = stand
     const caps = orderMoves(gs, legalMoves(gs, gs.turn).filter(m => gs.pieces[m.to] && gs.pieces[m.to].color !== gs.turn))
     for (const m of caps) {
-      const v = -this.quiesce(quickMove(gs, m.from, m.to), -beta, -alpha, qd - 1)
+      const v = -this.quiesce(quickMove(gs, m.from, m.to), -beta, -alpha, qd - 1, ply + 1)
       if (v >= beta) return v
       if (v > alpha) alpha = v
       if (this.out()) break
@@ -81,19 +97,34 @@ class Search {
     return alpha
   }
 
-  negamax(gs, depth, alpha, beta, checks = this.cfg.checks ?? 0) {
+  negamax(gs, depth, alpha, beta, ply = 0, checks = this.cfg.checks ?? 0) {
     this.nodes++
     const t = quickTerminal(gs)
-    if (t) return t === 'draw' ? 0 : (t === gs.turn ? WIN + depth : -WIN - depth)
+    if (t) return t === 'draw' ? 0 : (t === gs.turn ? WIN - ply : ply - WIN)
     // A king under attack can't be judged standing still: look one ply on.
     if (depth <= 0 && checks > 0 && !this.out() && kingHangs(gs)) { depth = 1; checks-- }
-    if (depth <= 0 || this.out()) return this.quiesce(gs, alpha, beta, this.cfg.qDepth)
+    if (depth <= 0 || this.out()) return this.quiesce(gs, alpha, beta, this.cfg.qDepth, ply)
+    const clock = gs.halfMoveClock ?? 0
+    if (clock >= 100) return 0 // the 50-move rule
+    const { same, full: key } = positionKeys(gs)
+    // Back where we have been: no progress. Half of what it's worth, so that
+    // whoever is better looks for something else (it isn't a draw by itself).
+    if (ply > 0 && clock > 1 && (gs.played?.includes(same) || this.path.includes(same))) return this.leaf(gs, ply) / 2
+    const known = clock < 80 ? this.table.get(key) : null
+    if (known && known.depth >= depth) {
+      const s = known.s > DECIDED ? known.s - ply : known.s < -DECIDED ? known.s + ply : known.s
+      if (known.kind === 0 || (known.kind > 0 ? s >= beta : s <= alpha)) return s
+    }
     const moves = orderMoves(gs, legalMoves(gs, gs.turn), this.hot)
     if (!moves.length) return -WIN / 2 // stuck = loses (no_moves), modulo rescue cards
-    let best = -Infinity
+    const first = known?.best ? moves.findIndex(m => m.from + m.to === known.best) : -1
+    if (first > 0) moves.unshift(...moves.splice(first, 1))
+    let best = -Infinity, choice = null
+    const floor = alpha
+    this.path.push(same)
     for (const m of moves) {
-      const v = -this.negamax(quickMove(gs, m.from, m.to), depth - 1, -beta, -alpha, checks)
-      if (v > best) best = v
+      const v = -this.negamax(quickMove(gs, m.from, m.to), depth - 1, -beta, -alpha, ply + 1, checks)
+      if (v > best) { best = v; choice = m }
       if (v > alpha) alpha = v
       if (alpha >= beta) {
         if (!gs.pieces[m.to]) this.hot.set(m.from + m.to, (this.hot.get(m.from + m.to) ?? 0) + depth * depth)
@@ -101,6 +132,12 @@ class Search {
       }
       if (this.out()) break
     }
+    this.path.pop()
+    if (!this.out() && clock < 80) this.table.set(key, {
+      depth, best: choice && choice.from + choice.to,
+      s: best > DECIDED ? best + ply : best < -DECIDED ? best - ply : best, // counted from here, not from the root
+      kind: best >= beta ? 1 : best <= floor ? -1 : 0,
+    })
     return best
   }
 
@@ -108,14 +145,18 @@ class Search {
   // Moves worse than the best by more than `margin` only get an upper bound.
   rootMoves(gs, margin = 0.3 + this.cfg.noise) {
     let scored = orderMoves(gs, legalMoves(gs, gs.turn)).map(m => ({ ...m, s: 0 }))
+    const budget = this.cfg.nodes
+    this.cfg = { ...this.cfg }
     for (let d = 1; d <= this.cfg.depth; d++) {
       const pass = []
       let best = -Infinity
       for (const m of scored) {
-        const v = -this.negamax(quickMove(gs, m.from, m.to), d - 1, -Infinity, margin - best)
+        const v = -this.negamax(quickMove(gs, m.from, m.to), d - 1, -Infinity, margin - best, 1)
         // out of budget halfway through this move: its score is unfinished
         if (this.out() && d > 1) break
         pass.push({ ...m, s: v, bound: v <= best - margin })
+        // The favourite turns out bad at the last moment: time to find another.
+        if (pass.length === 1 && d > 1 && v < m.s - 1) this.cfg.nodes = 2 * budget
         if (v > best) best = v
       }
       if (pass.length < scored.length) {
@@ -129,18 +170,17 @@ class Search {
         break
       }
       scored = pass.sort((x, y) => y.s - x.s)
-      if (this.out() || Math.abs(best) >= WIN) break
+      if (this.out() || Math.abs(best) > DECIDED) break
     }
     for (const m of scored) m.s += (this.rng() - 0.5) * this.cfg.noise
     return scored.sort((x, y) => y.s - x.s)
   }
 }
 
-// Root moves over several possible positions: the average score, a won or
-// lost king capped so one lucky guess doesn't outweigh everything else. A
+// Root moves over several possible positions: the average worth, so one
+// lucky guess at the king doesn't outweigh everything else. A
 // move that is illegal in some of them isn't judged there — trying it costs
 // nothing (the board refuses and the next one is played).
-const SURE = 30
 function judgeWorlds(worlds, me, mem, cfg, rng) {
   if (worlds.length === 1) {
     const s = new Search(me, mem, cfg, rng)
@@ -154,7 +194,7 @@ function judgeWorlds(worlds, me, mem, cfg, rng) {
     for (const m of s.rootMoves(w, 6)) {
       const k = m.from + '-' + m.to
       const e = sum.get(k) ?? { from: m.from, to: m.to, t: 0, n: 0 }
-      e.t += Math.max(-SURE, Math.min(SURE, m.s)); e.n++
+      e.t += worth(m.s); e.n++
       sum.set(k, e)
     }
     nodes += s.nodes
@@ -173,7 +213,7 @@ function cardOutcomes(view, me, cardId, target) {
   const out = [], seen = new Set()
   for (let i = 0; i < ROLLS; i++) {
     const s = quickCard(view, me, cardId, target)
-    const key = JSON.stringify({ ...s, cards: 0, actionLog: 0, moveHistory: 0 })
+    const key = JSON.stringify({ ...s, cards: 0, actionLog: 0, moveHistory: 0, played: 0 })
     if (seen.has(key)) continue
     seen.add(key)
     out.push(s)
@@ -239,6 +279,29 @@ function cardCandidates(view, me, mem, cfg, rng) {
   return { cands: out, looks }
 }
 
+// EVERY legal card play of the side to move, each followed by a real (short)
+// search: a move, the reply, then captures. The quick look can't see a card
+// that wins nothing by itself but leaves a piece without a way out. Returns
+// the best few; plays worse than those only got as far as proving it.
+// Cheap because all these positions share one table of searched ones.
+function scanPlays(gs, cfg, rng, count, nodes, alpha = -Infinity) {
+  const color = gs.turn, out = []
+  if (gs.cardPlayedThisTurn) return { plays: out, nodes: 0 }
+  const s = new Search(color, {}, { ...cfg, nodes, qDepth: 2, checks: 0 }, rng)
+  for (const cardId of new Set((gs.cards?.[color]?.hand ?? []).map(c => c.id))) {
+    for (const target of cards.getValidTargets(cardId, gs, color)) {
+      if (s.out()) break
+      const bar = out.length < count ? alpha : Math.max(alpha, out.at(-1).s)
+      const v = worth(s.negamax(quickCard(gs, color, cardId, target), 2, bar, Infinity))
+      if (v <= bar) continue
+      out.push({ cardId, target, s: v })
+      out.sort((a, b) => b.s - a.s)
+      if (out.length > count) out.pop()
+    }
+  }
+  return { plays: out, nodes: s.nodes }
+}
+
 // Where `color` would most want to play this card, best first: how we guess
 // the square of a card the opponent played in secret.
 export function likelyTargets(gs, color, cardId, count) {
@@ -250,6 +313,40 @@ export function likelyTargets(gs, color, cardId, count) {
 }
 
 const MAX_PLAYS = 10
+
+// A forced king capture that works in every position considered possible.
+function findWin(worlds, cfg) {
+  if (cfg.cardChance) return null // (fuzzing plays on)
+  // Any level takes a king it can take.
+  const now = canTakeKing(worlds[0], worlds[0].turn)
+  if (now && worlds.every(w => w.pieces[now.to]?.type === 'king' && w.pieces[now.to].hp <= 1 && w.pieces[now.from] && chess.getLegalMoves(w, now.from).includes(now.to))) return { move: now }
+  if (!cfg.mate) return null
+  const win = forcedWin(worlds[0], cfg.mate, 3 * cfg.mateNodes)
+  return win && worlds.slice(1, cfg.worlds).every(w => alsoWins(w, win, cfg.mate, cfg.mateNodes)) ? win : null
+}
+
+// Own card plays after which some move isn't lost by force. Asked only when
+// every move without a card is.
+const MAX_RESCUES = 5
+const RESCUE_NODES = 60000
+function rescues(gs, me, plays, cfg) {
+  const out = []
+  let left = RESCUE_NODES
+  for (const c of plays) {
+    const after = quickCard(gs, me, c.cardId, c.target)
+    const safe = orderMoves(after, legalMoves(after, me)).some(m => {
+      if (left <= 0) return false
+      const next = quickMove(after, m.from, m.to)
+      const spent = { nodes: 0 }
+      const lost = forcedWin(next, 2, Math.min(left, cfg.mateNodes), spent)
+      left -= spent.nodes
+      return !lost
+    })
+    if (safe) out.push(c)
+    if (left <= 0 || out.length >= MAX_RESCUES) break
+  }
+  return out
+}
 
 // One full decision for `me`: maybe a card, then an ordered list of moves
 // (best first — the caller falls back down the list if the real board
@@ -269,8 +366,10 @@ export function decide(worlds, me, mem, cfg, rng) {
       if (targets.length) card = { cardId: c.id, target: targets[Math.floor(rng() * targets.length)] }
     }
   }
-  let cands = []
-  if (!card) {
+  const win = findWin(worlds, cfg)
+  if (win?.card) return { card: win.card, moves: null, score: null, nodes }
+  let cands = [], all = []
+  if (!card && !win) {
     const generic = cardCandidates(view, me, mem, cfg, rng)
     // Human intents (playbook.js) propose plays the generic look would
     // miss, each with the long-term value a person sees in it.
@@ -281,8 +380,19 @@ export function decide(worlds, me, mem, cfg, rng) {
       byKey.set(k, { ...(byKey.get(k) ?? { cardId: h.cardId, target: h.target }), bonus: h.bonus, why: h.why })
     }
     // A full comparison is expensive: only the most promising plays get one.
-    const promise = c => (generic.looks.get(c.cardId + '@' + c.target) ?? -Infinity) + (c.bonus ?? 0)
+    if (cfg.scan) {
+      const still = new Search(me, {}, { ...cfg, nodes: cfg.scan, qDepth: 2, checks: 0 }, rng)
+      const base = worth(still.negamax(view, 2, -Infinity, Infinity))
+      const found = scanPlays(view, cfg, rng, 3, cfg.scan, base + THREAT)
+      nodes += still.nodes + found.nodes
+      for (const f of found.plays) {
+        const k = f.cardId + '@' + f.target
+        byKey.set(k, { bonus: 0, ...byKey.get(k), cardId: f.cardId, target: f.target, gain: f.s - base })
+      }
+    }
+    const promise = c => c.gain ? 100 + c.gain : (generic.looks.get(c.cardId + '@' + c.target) ?? -Infinity) + (c.bonus ?? 0)
     cands = [...byKey.values()].sort((a, b) => promise(b) - promise(a)).slice(0, MAX_PLAYS)
+    all = [...generic.looks].sort((a, b) => b[1] - a[1]).map(([k]) => ({ cardId: k.split('@')[0], target: k.split('@')[1] }))
   }
   if (cands.length) {
     const few = worlds.slice(0, 2)
@@ -292,18 +402,24 @@ export function decide(worlds, me, mem, cfg, rng) {
     // throw cards away for nothing.
     // The whole comparison shares one budget, however many plays there are.
     const share = cfg.nodes / (cands.length + 1)
-    const cmpCfg = { ...cfg, depth: Math.min(cfg.depth, 2), nodes: Math.max(600, Math.min(cfg.nodes / 4, share)), qDepth: Math.min(cfg.qDepth, 2), noise: 0 }
+    const cmpCfg = { ...cfg, depth: Math.min(cfg.depth, 2), nodes: Math.max(600, Math.min(cfg.nodes / 4, share)), qDepth: Math.min(cfg.qDepth, 2), noise: 0, mate: cfg.mate && 2, mateNodes: 2500, scan: 0 }
     const judge = (states, replies) => {
       const r = judgeWorlds(states, me, mem, cmpCfg, rng)
       nodes += r.nodes
       const moves = replies ? weighCardReplies(states, me, r.moves, cmpCfg, rng) : r.moves
-      return moves[0] ?? { s: -WIN }
+      return moves[0] ? { ...moves[0], s: worth(moves[0].s) } : { s: -SURE }
     }
     // If an enemy card threatens something whatever we move, our own card may
     // be the answer: then every play is judged against their cards as well.
     const plain = judge(few, false), wary = judge(few, true)
     const alert = (wary.risk ?? 0) >= 1 || wary.s < plain.s - 1
     let best = alert ? wary.s : plain.s
+    if (cfg.mate && wary.s <= -SURE) {
+      const saving = rescues(view, me, all, cmpCfg)
+      const key = c => c.cardId + '@' + c.target
+      const known = new Set(cands.map(key))
+      cands.push(...saving.filter(c => !known.has(key(c))))
+    }
     for (const c of cands) {
       // averaged over rolls — a gamble is worth its expected outcome
       const outcomes = cardOutcomes(view, me, c.cardId, c.target)
@@ -319,7 +435,7 @@ export function decide(worlds, me, mem, cfg, rng) {
   // been played (the caller re-asks via searchMoves on the real board) —
   // otherwise it'd be planned around an imagined roll.
   if (card) return { card, moves: null, score: null, nodes }
-  const res = searchMoves(worlds, me, mem, cfg, rng)
+  const res = searchMoves(worlds, me, mem, cfg, rng, win)
   return { card: null, moves: res.moves, score: res.score, nodes: nodes + res.nodes }
 }
 
@@ -358,10 +474,9 @@ export function strikes(gs, me) {
 const THREAT = 0.75
 function cardThreat(gs, me, plays, cfg, rng, budget) {
   const them = opp(me)
-  const cap = v => Math.max(-SURE, Math.min(SURE, v))
   const look = (state, alpha = -Infinity) => {
     const s = new Search(them, {}, { ...cfg, nodes: 3000, qDepth: 2, checks: 0 }, rng)
-    const v = cap(s.negamax(state, 2, alpha, Infinity))
+    const v = worth(s.negamax(state, 2, alpha, Infinity))
     budget.nodes -= s.nodes
     return v
   }
@@ -380,38 +495,77 @@ function cardThreat(gs, me, plays, cfg, rng, budget) {
 }
 
 // Re-ranks the best moves by what the opponent's cards could do to them.
+// LOST: the king falls by force, but the opponent still has to find how.
+const LOST = SURE + 2
 const MAX_JUDGED = 8 // (more while everything looked at loses something)
-function weighCardReplies(worlds, me, moves, cfg, rng) {
+function weighCardReplies(worlds, me, ranked, cfg, rng) {
   const them = opp(me)
-  if (!cfg.replies || !moves.length || !worlds[0].cards?.[them]?.hand?.length) return moves
+  if (!cfg.replies || !ranked.length) return ranked
+  const moves = ranked.map(m => ({ ...m, s: worth(m.s) }))
+  const armed = worlds[0].cards?.[them]?.hand?.length > 0
   const few = worlds.slice(0, 2)
-  // Their most promising plays if we did nothing: plans that don't hinge on
-  // our exact move (a meteor on a stuck piece, a shield, a wall...).
-  const plays = few.map(w => cardCandidates(advanceOnePly(w, me), them, {}, { cardOptions: cfg.replies }, rng).cands
-    .sort((a, b) => b.s - a.s).slice(0, cfg.replies))
   const judged = []
   const budget = { nodes: cfg.nodes }
   let best = -Infinity, i = 0
-  for (; i < moves.length && budget.nodes > 0 && moves[i].s > best && (i < MAX_JUDGED || best < moves[0].s - 3); i++) {
+  for (; i < moves.length && (budget.nodes > 0 || best <= -SURE) && moves[i].s > best && (i < MAX_JUDGED || best < moves[0].s - 3); i++) {
     const m = moves[i]
-    let risk = 0, s = m.s
-    few.forEach((w, n) => {
-      // taking the king ends it first
-      if (!w.pieces[m.from] || quickTerminal(quickMove(w, m.from, m.to))) return
-      const t = cardThreat(quickMove(w, m.from, m.to), me, plays[n], cfg, rng, budget)
+    let risk = 0, s = m.s, lost = 0
+    const nexts = few.filter(w => w.pieces[m.from]).map(w => quickMove(w, m.from, m.to))
+      .filter(next => !quickTerminal(next)) // taking the king ends it first
+    if (cfg.mate) lost = nexts.filter(next => forcedWin(next, cfg.mate, cfg.mateNodes)).length / few.length
+    if (lost < 1) nexts.forEach(next => {
+      if (!armed) return
+      // Their most promising plays against this very move: what it vacates,
+      // blocks or leaves unguarded decides where a card hurts.
+      const plays = cardCandidates(next, them, {}, { cardOptions: cfg.replies }, rng).cands
+        .sort((a, b) => b.s - a.s).slice(0, cfg.replies)
+      const t = cardThreat(next, me, plays, cfg, rng, budget)
       risk = Math.max(risk, t.risk)
       if (m.bound) s = Math.min(s, -t.base) // never searched exactly
     })
-    judged.push({ ...m, s: s - 0.8 * risk, risk })
-    best = Math.max(best, s - 0.8 * risk)
+    s -= 0.8 * risk
+    if (lost === 1) s = Math.min(s, s / 100 - LOST)
+    else if (lost) s = Math.min(s, s * (1 - lost) - SURE * lost)
+    judged.push({ ...m, s, risk, nexts, lost })
+    best = Math.max(best, s)
+  }
+  // The move about to be played faces every card play they have; if one
+  // refutes it, the next best is tried.
+  if (armed && cfg.scan) {
+    let left = cfg.scan
+    for (const checked = new Set(); left > 0;) {
+      judged.sort((x, y) => y.s - x.s)
+      const top = judged[0]
+      if (checked.has(top) || top.lost) break
+      checked.add(top)
+      let risk = 0
+      for (const next of top.nexts) {
+        const bare = new Search(them, {}, { ...cfg, nodes: 3000, qDepth: 2, checks: 0 }, rng)
+        const base = worth(bare.negamax(next, 2, -Infinity, Infinity))
+        const found = scanPlays(next, cfg, rng, 1, left, base + Math.max(THREAT, top.risk))
+        left -= bare.nodes + found.nodes
+        if (!found.plays.length) continue
+        const { cardId, target } = found.plays[0]
+        const sure = cardOutcomes(next, them, cardId, target)
+        // (a lucky roll isn't a threat: average it)
+        const gain = sure.length === 1 ? found.plays[0].s - base
+          : sure.reduce((a, o) => a + worth(new Search(them, {}, { ...cfg, nodes: 3000, qDepth: 2, checks: 0 }, rng).negamax(o, 2, -Infinity, Infinity)), 0) / sure.length - base
+        risk = Math.max(risk, gain)
+      }
+      if (risk > top.risk) { top.s -= 0.8 * (risk - top.risk); top.risk = risk }
+    }
+    best = Math.max(...judged.map(m => m.s))
   }
   // the ones not looked at never pass the best of those that were
-  return [...judged, ...moves.slice(i).map(m => ({ ...m, s: Math.min(m.s, best) }))].sort((x, y) => y.s - x.s)
+  return [...judged.map(({ nexts, lost, ...m }) => m), ...moves.slice(i).map(m => ({ ...m, s: Math.min(m.s, best) }))].sort((x, y) => y.s - x.s)
 }
 
-export function searchMoves(worlds, me, mem, cfg, rng) {
+export function searchMoves(worlds, me, mem, cfg, rng, win = findWin(worlds, cfg)) {
+  // (with hidden pieces about, the others stay ranked in case it's refused)
+  if (win && !win.card && worlds.length === 1) return { moves: [{ ...win.move, s: WIN / 2 }], score: WIN / 2, nodes: 0 }
   const { moves: ranked, nodes } = judgeWorlds(worlds.slice(0, cfg.worlds ?? 1), me, mem, cfg, rng)
-  const moves = weighCardReplies(worlds, me, ranked, cfg, rng)
+  let moves = weighCardReplies(worlds, me, ranked, cfg, rng)
+  if (win && !win.card) moves = [{ ...win.move, s: WIN / 2 }, ...moves.filter(m => m.from !== win.move.from || m.to !== win.move.to)]
   return { moves, score: moves.length ? moves[0].s : -WIN, nodes }
 }
 

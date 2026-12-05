@@ -7,7 +7,10 @@
 // kind of state needs one more term below — see "HOOK" comments.
 import { chess, cards, opp, kingSquare, dist, rnk } from '../engine.js'
 
-export const DEFAULT_VALUES = { pawn: 1, knight: 3, bishop: 3.2, rook: 5, queen: 9, king: 0, barricade: 0 }
+export const DEFAULT_VALUES = { pawn: 0.9, knight: 3, bishop: 3.2, rook: 5, queen: 9, king: 0, barricade: 0 }
+// Everything else, in pawns. Checked against who actually won thousands of
+// games, not guessed: local/testing/bot (collect.mjs, fit.mjs, duel.mjs).
+export const W = { pawnStep: 0.12, mobility: 0.15, kingShield: 6.5, pieceShield: 1.2, shelter: 0.3 }
 const UNSTABLE_AVG = types => types.reduce((s, t) => s + (DEFAULT_VALUES[t] ?? 3), 0) / types.length
 const UNSTABLE_EXPECTED = UNSTABLE_AVG(chess.UNSTABLE_TYPES)
 
@@ -34,7 +37,7 @@ export function pieceValue(p, V = DEFAULT_VALUES) {
   let v = V[p.type] ?? 3
   if (p.unstable) v = unstableValue(p, V)
   const hp = p.hp ?? 1
-  if (hp > 1) v *= 1 + 0.6 * (hp - 1)
+  if (hp > 1) v *= 1 + W.pieceShield * (hp - 1)
   if (p.frozen) v *= 0.85
   return v
 }
@@ -60,7 +63,7 @@ function kingSafety(gs, color, enemyAttacks, ownAttacks) {
   let s = 0
   // A shield on the king is a whole extra life — the round is lost on the
   // king's last one.
-  s += 4 * ((king.hp ?? 1) - 1)
+  s += W.kingShield * ((king.hp ?? 1) - 1)
   if (king.frozen) s -= 1
   // Pressure around the king.
   let pressure = 0, escapes = 0, shelter = 0
@@ -72,7 +75,7 @@ function kingSafety(gs, color, enemyAttacks, ownAttacks) {
   for (const to of chess.getLegalMoves(gs, k)) if (!enemyAttacks.map.has(to)) escapes++
   s -= 0.3 * pressure
   s += 0.12 * Math.min(escapes, 4)
-  s += 0.15 * Math.min(shelter, 3)
+  s += W.shelter * Math.min(shelter, 3)
   // Attacked right now = the opponent can take it next move.
   if (enemyAttacks.map.has(k)) s -= (king.hp ?? 1) > 1 ? 1.5 : 6
   return s
@@ -95,15 +98,15 @@ export function evaluate(gs, me, mem = {}, V = DEFAULT_VALUES) {
     s += sign * pieceValue(p, V)
     if (p.type === 'pawn') {
       const adv = p.color === 'white' ? rnk(sq) - 1 : gs.board.size.rows - rnk(sq)
-      s += sign * 0.07 * adv
+      s += sign * W.pawnStep * adv
     }
   }
   const mine = attackMap(gs, me), theirs = attackMap(gs, them)
-  s += 0.02 * (mine.mobility - theirs.mobility)
+  s += W.mobility * (mine.mobility - theirs.mobility)
   s += kingSafety(gs, me, theirs, mine) - kingSafety(gs, them, mine, theirs)
   const edge = rawMaterial(gs, me) - rawMaterial(gs, them)
-  if (edge >= 2) s += huntTerm(gs, me, them, edge)
-  else if (edge <= -2) s -= huntTerm(gs, them, me, -edge)
+  if (edge >= EDGE) s += huntTerm(gs, me, them, edge)
+  else if (edge <= -EDGE) s -= huntTerm(gs, them, me, -edge)
 
   // ── Pending effects (HOOK: add a term here for new delayed mechanics) ──
   // Meteors: what a strike would do is asked of the ENGINE (detonate a copy
@@ -175,13 +178,19 @@ export function handValue(gs, color) {
 // take its squares away, and don't shuffle (the 50-move counter running up
 // while winning is a wasted win). Without this the AI drew far too many
 // won positions, which no human would.
+const EDGE = 1.7 // two pawns up
 function huntTerm(gs, hunter, prey, edge) {
   const k = kingSquare(gs, prey)
   if (!k) return 0
+  // With little left to fear, the king joins in and pawns run for a queen.
+  const calm = Math.max(0, 1 - rawMaterial(gs, prey) / 8)
   let s = 0
   for (const sq in gs.pieces) {
     const p = gs.pieces[sq]
-    if (p.color === hunter && p.type !== 'king') s -= 0.08 * dist(sq, k)
+    if (p.color !== hunter) continue
+    if (p.type === 'king') s -= 0.12 * calm * dist(sq, k)
+    else if (p.type === 'pawn') s += 0.2 * calm * (hunter === 'white' ? rnk(sq) - 1 : gs.board.size.rows - rnk(sq))
+    else s -= 0.08 * dist(sq, k)
   }
   s -= 0.25 * chess.getLegalMoves(gs, k).length
   s -= 0.03 * (gs.halfMoveClock ?? 0)

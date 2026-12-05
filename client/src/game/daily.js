@@ -67,15 +67,17 @@ export function createDailyDraft(spec, now = Date.now()) {
 // The battle on top of a finished daily recruit, plus the day's extras:
 // neutral stones, hidden mines (the enemy's and the player's own), shielded
 // enemy pieces, the enemy moving first. Untimed.
+// Pieces and the player's cards are put in a fixed order: the AI answers the
+// same army the same way, whatever order it was bought and placed in.
 export function createDailyBattle(spec, draft, now = Date.now()) {
   const gs = createDraftRoundState(
     spec.board,
     buildPlacementPieces(DAILY_PLAYER, draft.placed[DAILY_PLAYER]),
     buildPlacementPieces(DAILY_ENEMY, draft.placed[DAILY_ENEMY]),
-    draft.picks[DAILY_PLAYER].cards, draft.picks[DAILY_ENEMY].cards,
+    [...draft.picks[DAILY_PLAYER].cards].sort(), draft.picks[DAILY_ENEMY].cards,
     null, now,
   )
-  const pieces = { ...gs.pieces }
+  const pieces = Object.fromEntries(Object.entries(gs.pieces).sort(([a], [b]) => (a < b ? -1 : 1)))
   for (const sq of spec.neutral ?? []) if (!pieces[sq]) pieces[sq] = { type: 'barricade', color: 'neutral', hp: 2 }
   for (const sq of spec.enemyArmor ?? []) if (pieces[sq]?.color === DAILY_ENEMY) pieces[sq] = { ...pieces[sq], hp: 2 }
   if (spec.enemyKingShield) {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import { createMatch, createDailyMatch, tryOfferDraw, tryAnswerDraw, tryDraftPick, tryDraftDone, draftTimeout, trySummaryContinue, summaryTimeout, applyRoundResult } from './matchEngine.js'
 import { tryMove, tryPlayCard } from './gameEngine.js'
+import { withRandom, seededRandom } from '../client/src/game/random.js'
 import { clockRemaining, isDraftComplete } from '../client/src/game/draftEngine.js'
 
 // In-memory room registry. No persistence, no reconnection-by-identity —
@@ -644,11 +645,19 @@ function applyBattleResult(io, room, res) {
   room.match = match
 }
 
+// Dice for one step of a battle. In the daily challenge they depend only on
+// the day and how far the game has got, so the same play always goes the same
+// way; elsewhere null = plain random. `what` keeps the bot's thinking
+// (bot.js) apart from the real rolls, or it would foresee them.
+export function battleDice(match, what) {
+  return match.daily ? seededRandom(`${match.daily.id}:${what}:${match.gameState.actionLog.length}`) : null
+}
+
 export function handleMove(io, socket, move) {
   const { from, to, promotion } = move ?? {}
   const room = getRoom(socket)
   if (!room?.match?.gameState || room.match.phase !== 'battle') return
-  const res = tryMove(room.match.gameState, socket.data.color, from, to, promotion)
+  const res = withRandom(battleDice(room.match, 'roll'), () => tryMove(room.match.gameState, socket.data.color, from, to, promotion))
   if (res.error) { socket.emit('game_error', { message: res.error }); return }
   applyBattleResult(io, room, res)
   broadcastMatch(io, room, res.lastAction, res.meteorStrikes, res.mineStrike)
@@ -658,7 +667,7 @@ export function handlePlayCard(io, socket, play) {
   const { cardId, target } = play ?? {}
   const room = getRoom(socket)
   if (!room?.match?.gameState || room.match.phase !== 'battle') return
-  const res = tryPlayCard(room.match.gameState, socket.data.color, cardId, target)
+  const res = withRandom(battleDice(room.match, 'roll'), () => tryPlayCard(room.match.gameState, socket.data.color, cardId, target))
   if (res.error) { socket.emit('game_error', { message: res.error }); return }
   applyBattleResult(io, room, res)
   broadcastMatch(io, room, res.lastAction)

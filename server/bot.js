@@ -12,6 +12,7 @@ import { resolveDraftPolicy } from '../tools/balance/lib/ai/draftAI.js'
 import { squareForPick, kingSquareFor } from '../tools/balance/lib/ai/placementAI.js'
 import { defaultKingSquare } from '../client/src/game/draftEngine.js'
 import { newMemory, perceive } from '../tools/balance/lib/ai/perception.js'
+import { withRandom } from '../client/src/game/random.js'
 import { evaluate } from '../tools/balance/lib/ai/eval.js'
 
 export const BOT_LEVELS = {
@@ -26,7 +27,8 @@ let worker = null
 let lastJob = 0
 const jobs = new Map() // id -> { resolve, reject }
 
-function think(job, worlds, color, bot) {
+// `seed` (a text, daily challenge only): the same question gets the same answer.
+function think(job, worlds, color, bot, seed) {
   if (!worker) {
     const w = worker = new Worker(new URL('./botWorker.js', import.meta.url))
     w.unref()
@@ -48,8 +50,16 @@ function think(job, worlds, color, bot) {
   return new Promise((resolve, reject) => {
     const id = ++lastJob
     jobs.set(id, { resolve, reject })
-    worker.postMessage({ id, job, worlds: worlds.slice(0, 8), color, mem: {}, strength: bot.cfg.strength })
+    worker.postMessage({ id, job, worlds: worlds.slice(0, 8), color, mem: {}, strength: bot.cfg.strength, seed })
   })
+}
+
+const seedOf = match => (match.daily ? `${match.daily.id}:think:${match.gameState.actionLog.length}` : null)
+
+// What the bot sees now; in the daily its guesses about smoke are fixed too.
+function look(match, color, bot, mem = bot.mem) {
+  const rng = rooms.battleDice(match, 'look') ?? bot.rng
+  return withRandom(rng, () => perceive(match.gameState, color, mem, rng))
 }
 
 const opp = c => (c === 'white' ? 'black' : 'white')
@@ -181,17 +191,19 @@ async function act(io, room) {
 
   // The human offered a draw: take it only when clearly worse off.
   if (gs.drawOffer && gs.drawOffer !== color) {
-    const [view] = perceive(gs, color, bot.mem, bot.rng)
-    rooms.handleAnswerDraw(io, sock, { accept: evaluate(view, color, bot.mem) < -2.5 })
+    // (on a copy of its memory: an offer mustn't change how it plays on)
+    const mem = structuredClone(bot.mem)
+    const [view] = look(m, color, bot, mem)
+    rooms.handleAnswerDraw(io, sock, { accept: evaluate(view, color, mem) < -2.5 })
     return true
   }
   if (gs.turn !== color) return false
 
-  const worlds = perceive(gs, color, bot.mem, bot.rng)
+  const worlds = look(m, color, bot)
   // Thinking takes a while; if the game moved on meanwhile (draw offer,
   // surrender, a new match), drop the answer and look again.
   const gone = seen => room.match?.gameState !== seen || room.match.phase !== 'battle' || !rooms.getRoomByCode(room.code)
-  const d = await think('decide', worlds, color, bot)
+  const d = await think('decide', worlds, color, bot, seedOf(m))
   if (gone(gs)) return true
   let moves = d.moves
   if (d.card) {
@@ -199,7 +211,7 @@ async function act(io, room) {
     const now = room.match
     if (!now || now.phase !== 'battle') return true // the card ended the round
     const after = now.gameState
-    moves = (await think('moves', perceive(after, color, bot.mem, bot.rng), color, bot)).moves
+    moves = (await think('moves', look(now, color, bot), color, bot, seedOf(now))).moves
     if (gone(after)) return true
   }
   for (const mv of moves ?? []) {
