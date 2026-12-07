@@ -8,7 +8,7 @@ import { CARD_DEFS } from '../../client/src/game/cards.js'
 import { mulberry32 } from '../../tools/balance/lib/rng.js'
 
 // Bump to have days that haven't started yet rebuilt (service.js ensureAhead).
-export const GENERATOR_VERSION = 6
+export const GENERATOR_VERSION = 7
 // Who plays the enemy army (bot.js BOT_LEVELS). Stored with the day, so a
 // change never hits a leaderboard that's already running.
 const BOT_LEVEL = 'strong'
