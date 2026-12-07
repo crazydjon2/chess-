@@ -19,7 +19,9 @@ const DECIDED = WIN - 1000
 // Search score -> comparable worth: a decided game is worth SURE and a bit more
 // the sooner it ends, so that risks and averages still weigh against it.
 const SURE = 30
-const worth = s => Math.abs(s) > DECIDED ? Math.sign(s) * (SURE + 10 / Math.max(1, WIN - Math.abs(s))) : Math.max(-SURE, Math.min(SURE, s))
+// A king taken in only some of the positions smoke leaves possible: about a rook.
+const GUESSED_WIN = 5
+const worth = s =>Math.abs(s) > DECIDED ? Math.sign(s) * (SURE + 10 / Math.max(1, WIN - Math.abs(s))) : Math.max(-SURE, Math.min(SURE, s))
 
 export const STRENGTHS = {
   // depth = full plies searched before quiescence, as far as nodes (the
@@ -248,7 +250,10 @@ function judgeWorlds(worlds, me, mem, cfg, rng) {
     for (const m of s.rootMoves(w, 6)) {
       const k = m.from + '-' + m.to
       const e = sum.get(k) ?? { from: m.from, to: m.to, t: 0, n: 0 }
-      e.t += worth(m.s); e.n++
+      // Taking the king in one guess is a hope, not a won game: a sure win
+      // in every world is found by findWin. Weighed like this, a queen
+      // isn't thrown into the smoke on the chance the king stands there.
+      e.t += m.s > DECIDED ? GUESSED_WIN : worth(m.s); e.n++
       sum.set(k, e)
     }
     nodes += s.nodes

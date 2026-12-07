@@ -434,6 +434,8 @@ export default {
   'daily.mod.kingShield': "Düşman şahının kalkanı var",
   'daily.mod.enemyFirst': "Düşman önce oynar",
   'daily.playBlack': "Siyahla oynuyorsun: düşman önce oynar",
+  'daily.toBattle': "Savaşa",
+  'daily.tapSquare': "Karelerden taş al — ya da hemen savaşa",
   'daily.mod.traps': "Dondurma mayınların zaten sahada: {n}",
   'daily.mod.gorge': "Geçit: kenarlar kapalı",
   'daily.mod.armor': "Zırh: {n} düşman taşında kalkan var",

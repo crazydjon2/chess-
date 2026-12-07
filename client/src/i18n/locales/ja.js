@@ -434,6 +434,8 @@ export default {
   'daily.mod.kingShield': "敵のキングにシールド",
   'daily.mod.enemyFirst': "敵が先手",
   'daily.playBlack': "あなたは黒番：敵が先手",
+  'daily.toBattle': "戦闘開始",
+  'daily.tapSquare': "マスで駒を買うか、すぐ戦闘へ",
   'daily.mod.traps': "自分の凍結地雷が最初から盤上に：{n}",
   'daily.mod.gorge': "峡谷：盤の端がふさがれている",
   'daily.mod.armor': "装甲：敵の駒{n}体にシールド",

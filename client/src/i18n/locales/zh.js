@@ -434,6 +434,8 @@ export default {
   'daily.mod.kingShield': "敌方的王有护盾",
   'daily.mod.enemyFirst': "敌人先走",
   'daily.playBlack': "你执黑：敌人先走",
+  'daily.toBattle': "开战",
+  'daily.tapSquare': "在格子上买棋子——或直接开战",
   'daily.mod.traps': "你的冰冻地雷已埋在场上：{n}",
   'daily.mod.gorge': "峡谷：棋盘边缘被封死",
   'daily.mod.armor': "护甲：{n}个敌方棋子带护盾",

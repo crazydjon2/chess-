@@ -434,6 +434,8 @@ export default {
   'daily.mod.kingShield': "Король ворога зі щитом",
   'daily.mod.enemyFirst': "Ворог ходить першим",
   'daily.playBlack': "Ви за чорних: ворог ходить першим",
+  'daily.toBattle': "До бою",
+  'daily.tapSquare': "Купуй фігури на клітинках — або одразу до бою",
   'daily.mod.traps': "Твої міни заморожування вже на полі: {n}",
   'daily.mod.gorge': "Ущелина: краї поля перекриті",
   'daily.mod.armor': "Броня: щит у {n} фігур ворога",

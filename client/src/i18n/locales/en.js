@@ -434,6 +434,8 @@ export default {
   'daily.mod.kingShield': "Enemy king has a shield",
   'daily.mod.enemyFirst': "Enemy moves first",
   'daily.playBlack': "You play black: the enemy moves first",
+  'daily.toBattle': "Fight",
+  'daily.tapSquare': "Buy pieces on squares — or go straight to battle",
   'daily.mod.traps': "Your freeze mines are already on the field: {n}",
   'daily.mod.gorge': "Gorge: the edges are walled off",
   'daily.mod.armor': "Armor: {n} enemy pieces have a shield",

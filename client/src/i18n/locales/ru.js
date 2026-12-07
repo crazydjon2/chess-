@@ -436,6 +436,8 @@ export default {
   'daily.mod.kingShield': "Король врага со щитом",
   'daily.mod.enemyFirst': "Враг ходит первым",
   'daily.playBlack': "Вы за чёрных: враг ходит первым",
+  'daily.toBattle': "В бой",
+  'daily.tapSquare': "Купи фигуры на клетках — или сразу в бой",
   'daily.mod.traps': "Твои мины заморозки уже на поле: {n}",
   'daily.mod.gorge': "Ущелье: края поля перекрыты",
   'daily.mod.armor': "Броня: щит у {n} фигур врага",

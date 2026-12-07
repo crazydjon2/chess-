@@ -434,6 +434,8 @@ export default {
   'daily.mod.kingShield': "El rey enemigo tiene escudo",
   'daily.mod.enemyFirst': "El enemigo mueve primero",
   'daily.playBlack': "Juegas con negras: el enemigo mueve primero",
+  'daily.toBattle': "¡A luchar!",
+  'daily.tapSquare': "Compra piezas en las casillas, o lucha ya",
   'daily.mod.traps': "Tus minas de congelación ya están en el campo: {n}",
   'daily.mod.gorge': "Desfiladero: los bordes están cerrados",
   'daily.mod.armor': "Armadura: {n} piezas enemigas con escudo",

@@ -42,6 +42,21 @@ describe('bot sight through smoke', { timeout: 30000 }, () => {
     expect(d.moves[0]).toMatchObject({ from: 'b7', to: 'b2' })
   })
 
+  // Daily #8 (2026-12-07): a lone king in smoke. It may stand on c2, where
+  // the queen would take it — but it may as well be next to c2.
+  it("doesn't throw its queen into the smoke on the chance the king is there", () => {
+    const board = { rows: 6, cols: 6, blockedCells: ['b3', 'b4', 'e3', 'e4'] }
+    let gs = createDraftRoundState(board, buildPlacementPieces('white', { d2: 'king' }),
+      buildPlacementPieces('black', { d6: 'king', c6: 'queen', f6: 'rook', b6: 'knight', d5: 'pawn' }), ['smoke_screen'], [], null, 0)
+    gs = move(card(gs, 'white', 'smoke_screen', 'c3'), 'white', 'd2', 'd3')
+    const smoke = new Set(gs.fogZones.flatMap(z => z.cells))
+    for (let seed = 1; seed <= 3; seed++) {
+      const d = decide(perceive(gs, 'black', newMemory(), mulberry32(seed)), 'black', {}, STRENGTHS.strong, mulberry32(seed + 10))
+      const best = d.moves[0].s
+      for (const m of d.moves) if (m.from === 'c6' && smoke.has(m.to)) expect(m.s).toBeLessThan(best - 1)
+    }
+  })
+
   it('keeps track when a piece in plain sight gets a shield', () => {
     let gs = battle({ b2: 'king', h2: 'pawn' }, { e8: 'king', a7: 'rook' }, ['smoke_screen', 'shield'])
     const mem = newMemory()

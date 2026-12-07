@@ -434,6 +434,8 @@ export default {
   'daily.mod.kingShield': "적 킹에 방패",
   'daily.mod.enemyFirst': "적이 먼저 둠",
   'daily.playBlack': "흑으로 플레이: 적이 먼저 둠",
+  'daily.toBattle': "전투 시작",
+  'daily.tapSquare': "칸에서 기물을 사거나 바로 전투",
   'daily.mod.traps': "내 빙결 지뢰가 이미 보드에: {n}개",
   'daily.mod.gorge': "협곡: 보드 가장자리가 막힘",
   'daily.mod.armor': "갑옷: 적 기물 {n}개에 방패",

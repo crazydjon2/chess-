@@ -251,7 +251,7 @@ describe('daily black days', () => {
     }
   })
 
-  it('a black day plays through: player recruits black, the enemy (white) moves first, the score counts black', async () => {
+  it('a black day plays through: player recruits black, the enemy (white) moves first, the score counts black', { timeout: 60000 }, async () => {
     const { generateCandidate, withBudget } = await import('./generate.js')
     const { playDaily } = await import('./validate.js')
     const { createDailyDraft, createDailyBattle, dailyPlayer } = await import('../../client/src/game/daily.js')

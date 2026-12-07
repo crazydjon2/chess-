@@ -434,6 +434,8 @@ export default {
   'daily.mod.kingShield': "Wrogi król ma tarczę",
   'daily.mod.enemyFirst': "Wróg zaczyna",
   'daily.playBlack': "Grasz czarnymi: wróg zaczyna",
+  'daily.toBattle': "Do boju",
+  'daily.tapSquare': "Kupuj figury na polach — albo od razu do boju",
   'daily.mod.traps': "Twoje miny mrożące już leżą na polu: {n}",
   'daily.mod.gorge': "Wąwóz: brzegi planszy zablokowane",
   'daily.mod.armor': "Pancerz: {n} figury wroga z tarczą",

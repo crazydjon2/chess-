@@ -434,6 +434,8 @@ export default {
   'daily.mod.kingShield': "Le roi ennemi a un bouclier",
   'daily.mod.enemyFirst': "L’ennemi joue en premier",
   'daily.playBlack': "Vous jouez les noirs : l’ennemi joue en premier",
+  'daily.toBattle': "Au combat",
+  'daily.tapSquare': "Achète des pièces sur les cases — ou combats tout de suite",
   'daily.mod.traps': "Tes mines de gel sont déjà posées : {n}",
   'daily.mod.gorge': "Gorge : les bords sont fermés",
   'daily.mod.armor': "Armure : {n} pièces ennemies ont un bouclier",
