@@ -395,3 +395,25 @@ button.dl-wd:active { transform: translateY(1px); }
 @media (prefers-reduced-motion: reduce) {
   .dl-result .dl-scroll > *, .dl-breakdown .dl-bd-total b, .dl-newbest, .dl-flame.on { animation: none; }
 }
+
+/* ── capture points (days with spec.capturePoints) ──────────────────── */
+/* rules: the "take enemy pieces" row stands out — it's how an army pays */
+.dl-take .dl-row { box-shadow: inset 0 0 0 2px var(--c-ok); }
+.dl-take-plus { color: var(--c-ok); }
+.dl-bd-taken { color: var(--c-ok); }
+/* score chip: a buy flies off as −N, a capture as +N */
+.dl-chip { position: relative; }
+.dl-chip-float {
+  position: absolute; left: 50%; top: 100%; z-index: 40;
+  font-family: var(--f-display); font-weight: 800; font-size: 20px; line-height: 1;
+  pointer-events: none; text-shadow: 0 2px 0 rgba(0,0,0,0.45);
+  animation: dl-float 1.4s var(--ease-out) forwards;
+}
+.dl-chip-float.minus { color: var(--c-danger-text); }
+.dl-chip-float.plus { color: var(--c-ok); font-size: 24px; }
+@keyframes dl-float {
+  0% { opacity: 0; transform: translate(-50%, -6px) scale(0.7); }
+  15% { opacity: 1; transform: translate(-50%, 4px) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, 26px) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .dl-chip-float { animation-duration: 0.01s; } }

@@ -20,6 +20,7 @@ export default function PlayerCard({
   captured,           // [type] — pieces of the OTHER color this player took
   emptyCardsLabel,
   hideEmptyCards = false, // portrait battle: no "no cards" chip row
+  action,             // a button by the coins (daily: "to battle")
 }) {
   const otherColor = color === 'white' ? 'black' : 'white'
   const sortedCaps = captured ? [...captured].sort((a, b) => CAPTURE_ORDER.indexOf(a) - CAPTURE_ORDER.indexOf(b)) : null
@@ -40,6 +41,7 @@ export default function PlayerCard({
             <span className="ui-sub"><span className="pc-word">{t('recruit.pieces')} </span><b>{recruit.pieces}</b> / {recruit.maxPieces}</span>
           </span>
         )}
+        {recruit && action && <span className="pc-action inline">{action}</span>}
         {cards && !(hideEmptyCards && cards.length === 0) && (
           <span className={`pc-chips inline${cardsOnDesktop ? '' : ' portrait-only'}${cards.length > 2 ? ' many' : ''}`}>
             <CardChips cards={cards} emptyLabel={emptyCardsLabel} />
@@ -59,6 +61,7 @@ export default function PlayerCard({
         <div className="pc-recruit">
           <span className="pc-coins big"><span className={`ui-coin${side === 'me' ? ' lg' : ''}`} /><span className="ui-num">{recruit.coins}</span></span>
           <span className="ui-sub">{t('recruit.pieces')} <b>{recruit.pieces}</b> / {recruit.maxPieces}</span>
+          {action && <span className="pc-action block">{action}</span>}
         </div>
       )}
       {cards && cardsOnDesktop && (

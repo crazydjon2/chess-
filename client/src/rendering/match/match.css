@@ -105,6 +105,11 @@
 .me .pc-coins.big .ui-num { font-size: 24px; }
 .pc-chips.block { display: flex; flex-wrap: wrap; gap: 6px; }
 .pc-chips.inline, .pc-caps.inline, .pc-recruit-inline { display: none; }
+/* a button by the coins (daily "to battle"): end of the coins row on
+   desktop, end of the head row in portrait */
+.pc-action { margin-left: auto; flex-shrink: 0; }
+.pc-action.inline { display: none; }
+.pc-action .ui-btn { min-width: 104px; }
 .pc-caps.block { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .pc-caps-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--c-text-dim); }
 .pc-caps-top b { color: var(--c-text); font-size: 12px; }
@@ -564,6 +569,8 @@
   .pc-head { gap: 12px; flex-wrap: nowrap; }
   .pc-recruit, .pc-chips.block, .pc-caps.block { display: none; }
   .pc-recruit-inline { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+  .pc-action.inline { display: flex; }
+  .pc-action .ui-btn { min-width: 0; height: 40px; padding: 0 14px; }
   .pc-chips.inline { display: flex; gap: 6px; min-width: 0; overflow: hidden; }
   .pc-chips.inline.portrait-only { display: flex; }
   .pc-caps.inline {
@@ -726,6 +733,14 @@
   pointer-events: none;
   animation: mx-banner-in 0.3s var(--ease-pop) both;
 }
+
+/* Daily recruit: "to battle" (on the player card) pulses — buying is optional there. */
+.mx-pulse { animation: mx-pulse 1.4s ease-in-out infinite; }
+@keyframes mx-pulse {
+  0%, 100% { box-shadow: var(--sh-accent), 0 0 0 0 rgba(242, 183, 64, 0.55); }
+  50% { box-shadow: var(--sh-accent), 0 0 0 9px rgba(242, 183, 64, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .mx-pulse { animation: none; } }
 
 /* ── Recruit → battle ───────────────────────────────────────────────── */
 /* The board stays put; everything around it softly swaps its content. */

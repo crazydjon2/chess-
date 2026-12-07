@@ -10,7 +10,7 @@ import { IconClose, IconTrophy, IconBack, IconForward } from '../ui/Icons'
 import { Piece, CardIcon } from '../../skins/Piece'
 import { CARD_DEFS } from '../../game/cards'
 import { boardName } from '../../game/boardPatterns'
-import { playerMoves, dailyPoints, dailyPlayer, dailyEnemy, DAILY_EPOCH } from '../../game/daily'
+import { playerMoves, dailyPoints, takenValue, dailyPlayer, dailyEnemy, DAILY_EPOCH } from '../../game/daily'
 import { fetchDaily, countdownParts } from './dailyApi'
 import { track } from '../../analytics'
 import './Daily.css'
@@ -226,9 +226,14 @@ export function DailyRulesModal({ spec, onClose, startLabel }) {
             <Row
               icon={<span className="dl-goal-ic"><IconTrophy size={30} /></span>}
               title={t('daily.goalTitle')}
-              detail={t('daily.goalDetail')}
-              value={<HelpTip title={t('daily.howScored')} lines={[t('daily.helpPoints'), t('daily.helpMoves'), t('daily.helpRank'), t('daily.helpTries')]} />}
+              detail={t(spec.capturePoints ? 'daily.goalDetailTake' : 'daily.goalDetail')}
+              value={<HelpTip title={t('daily.howScored')} lines={[t('daily.helpPoints'), ...(spec.capturePoints ? [t('daily.helpTaken')] : []), t('daily.helpMoves'), t('daily.helpRank'), t('daily.helpTries')]} />}
             />
+            {spec.capturePoints && (
+              <div className="dl-take">
+                <Row icon={<Piece type="queen" color={dailyEnemy(spec)} size={30} center thin />} title={t('daily.takeTitle')} detail={t('daily.takeDetail')} value={<span className="dl-take-plus">+</span>} />
+              </div>
+            )}
             {dailyPlayer(spec) === 'black' && (() => {
               const [title, detail] = splitMod(t('daily.playBlack'))
               return <Row icon={<Piece type="king" color="black" size={30} center thin />} title={title} detail={detail} />
@@ -268,23 +273,42 @@ export function DailyBadge({ spec, phase, onClick }) {
 export function DailyScoreChip({ spec, draft, gameState, onClick }) {
   const spent = spec.budget - (draft?.budgets?.[dailyPlayer(spec)] ?? spec.budget)
   const moves = gameState ? playerMoves(gameState, dailyPlayer(spec)) : 0
+  const taken = takenValue(spec, gameState)
+  // a buy flies off as "−9", a capture as "+28" (a move's −1 doesn't)
+  const [floats, setFloats] = useState([])
+  const last = useRef({ spent, taken })
+  useEffect(() => {
+    const was = last.current
+    last.current = { spent, taken }
+    const add = []
+    if (spent > was.spent) add.push({ n: -(spent - was.spent), kind: 'minus' })
+    if (taken > was.taken) add.push({ n: taken - was.taken, kind: 'plus' })
+    if (!add.length) return
+    const stamped = add.map(f => ({ ...f, id: Math.random() }))
+    setFloats(fs => [...fs, ...stamped])
+    const ids = new Set(stamped.map(f => f.id))
+    // (not cleared on the next change: each float leaves on its own)
+    setTimeout(() => setFloats(fs => fs.filter(f => !ids.has(f.id))), 1400)
+  }, [spent, taken])
   return (
     <button className="dl-chip" onClick={onClick} title={t('daily.rules')} data-testid="daily-chip">
-      <span className="dl-chip-num">{dailyPoints(spec, spent, moves)}</span>
+      <span className="dl-chip-num">{dailyPoints(spec, spent, moves, taken)}</span>
       <span className="dl-chip-cap">{t('daily.capPoints')}</span>
+      {floats.map(f => <span key={f.id} className={`dl-chip-float ${f.kind}`} aria-hidden="true">{f.n > 0 ? `+${f.n}` : `−${-f.n}`}</span>)}
     </button>
   )
 }
 
 // The win's points, big; what they came from, small; where I stand today
 // (result screen).
-function Breakdown({ spent, moves, score, badge, place }) {
+function Breakdown({ spent, moves, taken, enemy, score, badge, place }) {
   return (
     <div className="dl-breakdown" data-testid="daily-score">
       {badge && <span className="dl-newbest">{badge}</span>}
       <span className="dl-bd-total"><b>{score}</b>{t('daily.capPoints')}</span>
       <span className="dl-bd-facts">
         <span><span className="ui-coin sm" />{t('daily.factSpent', { n: spent })}</span>
+        {taken != null && <span className="dl-bd-taken"><Piece type="queen" color={enemy} size={16} thin />{t('daily.factTaken', { n: taken })}</span>}
         <span><Piece type="pawn" color="white" size={16} thin />{tn('daily.factMoves', moves)}</span>
       </span>
       {place}
@@ -538,6 +562,8 @@ export function DailyResult({ spec, result, onAgain, onMenu }) {
           {won ? (
             <Breakdown
               spent={result.spent}
+              taken={spec.capturePoints ? result.taken ?? 0 : null}
+              enemy={dailyEnemy(spec)}
               moves={result.moves}
               score={result.score}
               badge={isBest && me.attempts > 1 ? t('daily.newBest') : null}

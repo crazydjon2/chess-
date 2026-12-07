@@ -110,9 +110,20 @@ export function playerMoves(gameState, color = 'white') {
 // Moves at or past this earn no speed bonus.
 export const SPEED_PAR = 50
 
+// Enemy pieces taken so far (by any means — a move, a meteor), each worth
+// its shop price that day; the king is the win itself and adds nothing.
+// Days built before capture points existed (no spec.capturePoints) score 0.
+export function takenValue(spec, gameState) {
+  if (!spec.capturePoints) return 0
+  const enemy = dailyEnemy(spec)
+  return (gameState?.moveHistory ?? [])
+    .filter(m => m.captured?.color === enemy && m.captured.type !== 'king')
+    .reduce((sum, m) => sum + (spec.prices[m.captured.type] ?? 0), 0)
+}
+
 // What a win would be worth right now.
-export function dailyPoints(spec, spent, moves) {
-  return (spec.budget - spent) + Math.max(0, SPEED_PAR - moves) * (spec.speedMult ?? 1)
+export function dailyPoints(spec, spent, moves, taken = 0) {
+  return (spec.budget - spent) + taken + Math.max(0, SPEED_PAR - moves) * (spec.speedMult ?? 1)
 }
 
 const DECISIVE = ['checkmate', 'king_captured', 'elimination', 'timeout', 'no_moves', 'surrender']
@@ -121,6 +132,7 @@ export function dailyScore(spec, draft, gameState, result) {
   const DAILY_PLAYER = dailyPlayer(spec)
   const spent = spec.budget - (draft?.budgets?.[DAILY_PLAYER] ?? spec.budget)
   const moves = playerMoves(gameState, DAILY_PLAYER)
+  const taken = takenValue(spec, gameState)
   const won = !!result && DECISIVE.includes(result.type) && result.winner === DAILY_PLAYER
-  return { won, spent, moves, score: won ? dailyPoints(spec, spent, moves) : null }
+  return { won, spent, moves, taken, score: won ? dailyPoints(spec, spent, moves, taken) : null }
 }

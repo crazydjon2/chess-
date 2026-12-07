@@ -186,6 +186,11 @@ export default function RecruitPhase({ match, myColor, room, onPick, onDone, onE
       recruit={{ coins: ds.budgets[color], pieces: ds.picks[color].pieces.length, maxPieces: ds.maxPieces }}
       cards={ds.picks[color].cards.map(id => ({ id }))}
       emptyCardsLabel={t(side === 'me' ? 'recruit.noCardsYet' : 'recruit.noCards')}
+      // daily: buying is optional, so "to battle" sits by the coins (not
+      // among the header's system buttons) and pulses until pressed
+      action={side === 'me' && match.daily ? (
+        <button className={`ui-btn primary${myTurn && !needKing ? ' mx-pulse' : ''}`} disabled={!myTurn || needKing} onClick={() => { setCell(null); onDone() }} data-testid="recruit-done">{t('daily.toBattle')}</button>
+      ) : null}
     />
   )
 
@@ -203,10 +208,12 @@ export default function RecruitPhase({ match, myColor, room, onPick, onDone, onE
         <>
           {extraActions}
           <SettingsButton />
-          {/* daily: buying is optional (unspent coins are points) — say so */}
-          <button className={`ui-btn keep-lbl${match.daily && myTurn && !needKing ? ' primary' : ''}`} disabled={!myTurn || needKing} onClick={() => { setCell(null); onDone() }} data-testid="recruit-done">
-            <span className="lbl">{t(match.daily ? 'daily.toBattle' : 'common.done')}</span>
-          </button>
+          {/* the daily's "to battle" is on the player's card instead */}
+          {!match.daily && (
+            <button className="ui-btn keep-lbl" disabled={!myTurn || needKing} onClick={() => { setCell(null); onDone() }} data-testid="recruit-done">
+              <span className="lbl">{t('common.done')}</span>
+            </button>
+          )}
         </>
       )}
       opp={playerCard(opp, 'opp')}
@@ -240,7 +247,7 @@ export default function RecruitPhase({ match, myColor, room, onPick, onDone, onE
           {/* after the king: keep telling new players that squares are the
               shop, until they've bought their first piece */}
           {started && myTurn && !needKing && !cell && Object.keys(ds.placed?.[myColor] ?? {}).length < 2 && free.length > 0 && (
-            <div className="mx-hint" role="status">{t(match.daily ? 'daily.tapSquare' : 'recruit.tapSquare')}</div>
+            <div className="mx-hint" role="status">{t('recruit.tapSquare')}</div>
           )}
         </>
       )}

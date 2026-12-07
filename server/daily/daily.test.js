@@ -131,10 +131,25 @@ describe('daily match', () => {
     ] }
     const over = applyRoundResult({ ...m, gameState: gs }, { type: 'king_captured', winner: 'white', loser: 'black' })
     expect(over.phase).toBe('match_over')
-    expect(over.dailyResult).toEqual({ won: true, spent: 4, moves: 1, score: spec.budget - 4 + SPEED_PAR - 1 })
+    // the meteor's pawn counts as taken: +its price
+    expect(over.dailyResult).toEqual({ won: true, spent: 4, moves: 1, taken: spec.prices.pawn, score: spec.budget - 4 + spec.prices.pawn + SPEED_PAR - 1 })
     const lost = applyRoundResult({ ...m, gameState: gs }, { type: 'surrender', winner: 'black', loser: 'white' })
     expect(lost.dailyResult.won).toBe(false)
     expect(lost.dailyResult.score).toBe(null)
+  })
+
+  it('taken enemy pieces add their price; the king and own losses add nothing', () => {
+    const spec = day()
+    const gs = { moveHistory: [
+      { from: 'b2', to: 'c3', piece: { type: 'knight', color: 'white' }, captured: { type: 'rook', color: 'black' } },
+      { from: 'c6', to: 'c3', piece: { type: 'queen', color: 'black' }, captured: { type: 'knight', color: 'white' } },
+      { from: 'd1', to: 'd8', piece: { type: 'rook', color: 'white' }, captured: { type: 'king', color: 'black' } },
+    ] }
+    const r = dailyScore(spec, null, gs, { type: 'king_captured', winner: 'white' })
+    expect(r.taken).toBe(spec.prices.rook)
+    expect(r.score).toBe(spec.budget + spec.prices.rook + SPEED_PAR - 2)
+    // days built before capture points score as they always did
+    expect(dailyScore({ ...spec, capturePoints: undefined }, null, gs, { type: 'king_captured', winner: 'white' }).score).toBe(spec.budget + SPEED_PAR - 2)
   })
 
   it('a draw scores nothing', () => {
