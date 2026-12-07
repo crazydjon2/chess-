@@ -3,6 +3,7 @@ import { createMatch, createDailyMatch, tryOfferDraw, tryAnswerDraw, tryDraftPic
 import { tryMove, tryPlayCard } from './gameEngine.js'
 import { withRandom, seededRandom } from '../client/src/game/random.js'
 import { clockRemaining, isDraftComplete } from '../client/src/game/draftEngine.js'
+import { dailyPlayer } from '../client/src/game/daily.js'
 
 // In-memory room registry. No persistence, no reconnection-by-identity —
 // good enough for local/LAN play; swap for a real store before a public
@@ -573,7 +574,11 @@ export function startMatch(io, room, { rematch = false } = {}) {
   room.matchId = randomUUID()
   if (room.daily) {
     const now = dailyToday?.()
-    if (now && now.id !== room.daily.id) room.daily = now
+    if (now && now.id !== room.daily.id) {
+      // the new day may put the player on the other side
+      if (dailyPlayer(now) !== dailyPlayer(room.daily)) swapPlayerColors(io, room)
+      room.daily = now
+    }
   }
   room.match = room.daily ? createDailyMatch(room.daily) : createMatch()
   emitEvent(room, rematch ? 'rematch' : 'match_start')

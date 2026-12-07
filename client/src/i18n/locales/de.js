@@ -433,6 +433,7 @@ export default {
   'daily.mod.tight': "Eng: höchstens {n} Figuren + König",
   'daily.mod.kingShield': "Der feindliche König hat einen Schild",
   'daily.mod.enemyFirst': "Der Gegner zieht zuerst",
+  'daily.playBlack': "Du spielst Schwarz: der Gegner zieht zuerst",
   'daily.mod.traps': "Deine Frostminen liegen schon auf dem Feld: {n}",
   'daily.mod.gorge': "Schlucht: die Ränder sind gesperrt",
   'daily.mod.armor': "Rüstung: {n} gegnerische Figuren mit Schild",

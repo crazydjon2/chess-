@@ -10,7 +10,7 @@ import { IconClose, IconTrophy, IconBack, IconForward } from '../ui/Icons'
 import { Piece, CardIcon } from '../../skins/Piece'
 import { CARD_DEFS } from '../../game/cards'
 import { boardName } from '../../game/boardPatterns'
-import { playerMoves, dailyPoints, DAILY_EPOCH } from '../../game/daily'
+import { playerMoves, dailyPoints, dailyPlayer, dailyEnemy, DAILY_EPOCH } from '../../game/daily'
 import { fetchDaily, countdownParts } from './dailyApi'
 import { track } from '../../analytics'
 import './Daily.css'
@@ -37,8 +37,9 @@ function dayLabel(key) {
 }
 
 // Icon + text for one modifier (generate.js MODS).
-function modView(mod) {
-  const P = (type, color = 'white') => <Piece type={type} color={color} size={30} center thin />
+function modView(mod, spec) {
+  const me = dailyPlayer(spec), foe = dailyEnemy(spec)
+  const P = (type, color = me) => <Piece type={type} color={color} size={30} center thin />
   const C = (id) => <CardIcon id={id} size={40} radius={10} iconScale={0.62} />
   const G = (s) => <span className="dl-glyph">{s}</span>
   switch (mod.id) {
@@ -58,12 +59,12 @@ function modView(mod) {
     case 'bulk':        return [G('×1'), t('daily.mod.bulk')]
     case 'tight':       return [P('king'), t('daily.mod.tight', { n: mod.n })]
     case 'kingShield':  return [C('shield'), t('daily.mod.kingShield')]
-    case 'enemyFirst':  return [P('king', 'black'), t('daily.mod.enemyFirst')]
+    case 'enemyFirst':  return [P('king', foe), t('daily.mod.enemyFirst')]
     case 'traps':       return [C('freeze'), t('daily.mod.traps', { n: mod.n })]
     case 'gorge':       return [P('barricade', 'neutral'), t('daily.mod.gorge')]
     case 'armor':       return [C('shield'), t('daily.mod.armor', { n: mod.n })]
-    case 'reinforcements': return [P(mod.piece, 'black'), t('daily.mod.reinforcements', { piece: t('piece.' + mod.piece) })]
-    case 'exposedKing': return [P('king', 'black'), t('daily.mod.exposedKing')]
+    case 'reinforcements': return [P(mod.piece, foe), t('daily.mod.reinforcements', { piece: t('piece.' + mod.piece) })]
+    case 'exposedKing': return [P('king', foe), t('daily.mod.exposedKing')]
     case 'pieceBan':    return [P(mod.piece), t('daily.mod.pieceBan', { piece: t('piece.' + mod.piece) })]
     case 'lightOnly':   return [P('knight'), t('daily.mod.lightOnly')]
     case 'noLight':     return [P('rook'), t('daily.mod.noLight')]
@@ -96,22 +97,24 @@ function Row({ icon, title, detail, value }) {
 }
 
 // The day's board in miniature: blocked cells, stones, the enemy army
-// standing, and the player's home ranks tinted.
+// standing, and the player's home ranks tinted — seen from the player's side.
 export function MiniBoard({ spec, cell = 30 }) {
   const { rows, cols, blockedCells = [] } = spec.board
+  const black = dailyPlayer(spec) === 'black'
+  const home = rank => (black ? rank > rows - 2 : rank <= 2)
   const blocked = new Set(blockedCells)
   const stones = new Set(spec.neutral ?? [])
   const pieces = spec.enemy.placed
   return (
     <div className="dl-mini" style={{ gridTemplateColumns: `repeat(${cols}, ${cell}px)`, gridAutoRows: `${cell}px` }} aria-hidden="true">
-      {Array.from({ length: rows }, (_, i) => rows - i).map(rank =>
-        Array.from({ length: cols }, (_, c) => {
+      {Array.from({ length: rows }, (_, i) => (black ? i + 1 : rows - i)).map(rank =>
+        Array.from({ length: cols }, (_, i) => (black ? cols - 1 - i : i)).map(c => {
           const sq = String.fromCharCode(97 + c) + rank
           const dark = (rank + c) % 2 === 1
           const cls = blocked.has(sq) ? 'hole' : dark ? 'dark' : 'light'
           return (
-            <span key={sq} className={`dl-mini-c ${cls}${rank <= 2 && !blocked.has(sq) ? ' mine' : ''}`}>
-              {pieces[sq] && <Piece type={pieces[sq]} color="black" size={cell - 2} center thin />}
+            <span key={sq} className={`dl-mini-c ${cls}${home(rank) && !blocked.has(sq) ? ' mine' : ''}`}>
+              {pieces[sq] && <Piece type={pieces[sq]} color={dailyEnemy(spec)} size={cell - 2} center thin />}
               {stones.has(sq) && <Piece type="barricade" color="neutral" size={cell - 4} center thin />}
             </span>
           )
@@ -226,9 +229,13 @@ export function DailyRulesModal({ spec, onClose, startLabel }) {
               detail={t('daily.goalDetail')}
               value={<HelpTip title={t('daily.howScored')} lines={[t('daily.helpPoints'), t('daily.helpMoves'), t('daily.helpRank'), t('daily.helpTries')]} />}
             />
+            {dailyPlayer(spec) === 'black' && (() => {
+              const [title, detail] = splitMod(t('daily.playBlack'))
+              return <Row icon={<Piece type="king" color="black" size={30} center thin />} title={title} detail={detail} />
+            })()}
             <Row icon={<span className="ui-coin lg" />} title={t('daily.budget')} detail={t('daily.budgetHint')} value={spec.budget} />
             {spec.mods.map((m, i) => {
-              const [icon, text] = modView(m)
+              const [icon, text] = modView(m, spec)
               const [title, detail] = splitMod(text)
               return <Row key={i} icon={icon} title={title} detail={detail} />
             })}
@@ -259,8 +266,8 @@ export function DailyBadge({ spec, phase, onClick }) {
 // Header chip: the points a win would bring right now — they melt with
 // every coin spent and every move made.
 export function DailyScoreChip({ spec, draft, gameState, onClick }) {
-  const spent = spec.budget - (draft?.budgets?.white ?? spec.budget)
-  const moves = gameState ? playerMoves(gameState) : 0
+  const spent = spec.budget - (draft?.budgets?.[dailyPlayer(spec)] ?? spec.budget)
+  const moves = gameState ? playerMoves(gameState, dailyPlayer(spec)) : 0
   return (
     <button className="dl-chip" onClick={onClick} title={t('daily.rules')} data-testid="daily-chip">
       <span className="dl-chip-num">{dailyPoints(spec, spent, moves)}</span>

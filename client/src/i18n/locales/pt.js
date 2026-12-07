@@ -433,6 +433,7 @@ export default {
   'daily.mod.tight': "Apertado: até {n} peças + rei",
   'daily.mod.kingShield': "O rei inimigo tem escudo",
   'daily.mod.enemyFirst': "O inimigo joga primeiro",
+  'daily.playBlack': "Você joga de pretas: o inimigo joga primeiro",
   'daily.mod.traps': "Tuas minas de congelamento já estão no campo: {n}",
   'daily.mod.gorge': "Desfiladeiro: as bordas estão fechadas",
   'daily.mod.armor': "Armadura: {n} peças inimigas com escudo",

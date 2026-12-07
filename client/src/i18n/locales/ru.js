@@ -435,6 +435,7 @@ export default {
   'daily.mod.tight': "Тесно: не больше {n} фигур + король",
   'daily.mod.kingShield': "Король врага со щитом",
   'daily.mod.enemyFirst': "Враг ходит первым",
+  'daily.playBlack': "Вы за чёрных: враг ходит первым",
   'daily.mod.traps': "Твои мины заморозки уже на поле: {n}",
   'daily.mod.gorge': "Ущелье: края поля перекрыты",
   'daily.mod.armor': "Броня: щит у {n} фигур врага",

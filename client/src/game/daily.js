@@ -11,8 +11,11 @@ import { createDraftState } from './draftEngine.js'
 import { createDraftRoundState } from './initialState.js'
 import { buildPlacementPieces } from './placementEngine.js'
 
-export const DAILY_PLAYER = 'white'
-export const DAILY_ENEMY = 'black'
+// The player's side is part of the day (spec.playerColor; days built before
+// it existed are white). White always moves first unless the day says the
+// enemy does.
+export const dailyPlayer = spec => spec?.playerColor ?? 'white'
+export const dailyEnemy = spec => (dailyPlayer(spec) === 'white' ? 'black' : 'white')
 // Day #1. Days roll over at 00:00 UTC.
 export const DAILY_EPOCH = '2026-11-30'
 const DAY_MS = 86400000
@@ -44,6 +47,7 @@ export function dailyRules(spec) {
 // on the board and done, the player has the day's budget, any free cards
 // are in hand. No recruit clock — time isn't part of the score.
 export function createDailyDraft(spec, now = Date.now()) {
+  const DAILY_PLAYER = dailyPlayer(spec), DAILY_ENEMY = dailyEnemy(spec)
   const base = createDraftState(1, DAILY_PLAYER, now, spec.board)
   const free = spec.freeCards ?? []
   return {
@@ -70,13 +74,13 @@ export function createDailyDraft(spec, now = Date.now()) {
 // Pieces and the player's cards are put in a fixed order: the AI answers the
 // same army the same way, whatever order it was bought and placed in.
 export function createDailyBattle(spec, draft, now = Date.now()) {
-  const gs = createDraftRoundState(
-    spec.board,
-    buildPlacementPieces(DAILY_PLAYER, draft.placed[DAILY_PLAYER]),
-    buildPlacementPieces(DAILY_ENEMY, draft.placed[DAILY_ENEMY]),
-    [...draft.picks[DAILY_PLAYER].cards].sort(), draft.picks[DAILY_ENEMY].cards,
-    null, now,
-  )
+  const DAILY_PLAYER = dailyPlayer(spec), DAILY_ENEMY = dailyEnemy(spec)
+  // (createDraftRoundState takes white's side first, then black's)
+  const side = {
+    [DAILY_PLAYER]: { pieces: buildPlacementPieces(DAILY_PLAYER, draft.placed[DAILY_PLAYER]), cards: [...draft.picks[DAILY_PLAYER].cards].sort() },
+    [DAILY_ENEMY]: { pieces: buildPlacementPieces(DAILY_ENEMY, draft.placed[DAILY_ENEMY]), cards: draft.picks[DAILY_ENEMY].cards },
+  }
+  const gs = createDraftRoundState(spec.board, side.white.pieces, side.black.pieces, side.white.cards, side.black.cards, null, now)
   const pieces = Object.fromEntries(Object.entries(gs.pieces).sort(([a], [b]) => (a < b ? -1 : 1)))
   for (const sq of spec.neutral ?? []) if (!pieces[sq]) pieces[sq] = { type: 'barricade', color: 'neutral', hp: 2 }
   for (const sq of spec.enemyArmor ?? []) if (pieces[sq]?.color === DAILY_ENEMY) pieces[sq] = { ...pieces[sq], hp: 2 }
@@ -88,7 +92,7 @@ export function createDailyBattle(spec, draft, now = Date.now()) {
     ...(spec.mines ?? []).filter(sq => !pieces[sq]).map(square => ({ owner: DAILY_ENEMY, square })),
     ...(spec.playerMines ?? []).filter(sq => !pieces[sq]).map(square => ({ owner: DAILY_PLAYER, square })),
   ]
-  const turn = spec.enemyFirst ? DAILY_ENEMY : DAILY_PLAYER
+  const turn = spec.enemyFirst ? DAILY_ENEMY : 'white'
   return {
     ...gs,
     pieces,
@@ -99,8 +103,8 @@ export function createDailyBattle(spec, draft, now = Date.now()) {
 }
 
 // The player's own moves (meteor strikes and enemy moves don't count).
-export function playerMoves(gameState) {
-  return (gameState?.moveHistory ?? []).filter(m => m.from && m.piece?.color === DAILY_PLAYER).length
+export function playerMoves(gameState, color = 'white') {
+  return (gameState?.moveHistory ?? []).filter(m => m.from && m.piece?.color === color).length
 }
 
 // Moves at or past this earn no speed bonus.
@@ -114,8 +118,9 @@ export function dailyPoints(spec, spent, moves) {
 const DECISIVE = ['checkmate', 'king_captured', 'elimination', 'timeout', 'no_moves', 'surrender']
 
 export function dailyScore(spec, draft, gameState, result) {
+  const DAILY_PLAYER = dailyPlayer(spec)
   const spent = spec.budget - (draft?.budgets?.[DAILY_PLAYER] ?? spec.budget)
-  const moves = playerMoves(gameState)
+  const moves = playerMoves(gameState, DAILY_PLAYER)
   const won = !!result && DECISIVE.includes(result.type) && result.winner === DAILY_PLAYER
   return { won, spent, moves, score: won ? dailyPoints(spec, spent, moves) : null }
 }

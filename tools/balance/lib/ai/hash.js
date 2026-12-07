@@ -30,5 +30,7 @@ export function positionKeys(gs) {
   const same = number(a, b)
   for (const field of ['meteors', 'mines', 'fogZones']) if (gs[field]?.length) add(field + JSON.stringify(gs[field]))
   if (gs.board.extraCells?.length) add('+' + gs.board.extraCells.join())
+  // (the cards still to play change what can happen next)
+  for (const c of ['white', 'black']) if (gs.cards?.[c]?.hand?.length) add(c + gs.cards[c].hand.map(x => x.id).sort().join())
   return { same, full: number(a, b) }
 }

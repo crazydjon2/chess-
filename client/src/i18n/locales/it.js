@@ -433,6 +433,7 @@ export default {
   'daily.mod.tight': "Stretto: al massimo {n} pezzi + re",
   'daily.mod.kingShield': "Il re nemico ha uno scudo",
   'daily.mod.enemyFirst': "Il nemico muove per primo",
+  'daily.playBlack': "Giochi con il nero: il nemico muove per primo",
   'daily.mod.traps': "Le tue mine di gelo sono già sul campo: {n}",
   'daily.mod.gorge': "Gola: i bordi sono chiusi",
   'daily.mod.armor': "Armatura: {n} pezzi nemici con scudo",

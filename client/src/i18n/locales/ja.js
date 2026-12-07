@@ -433,6 +433,7 @@ export default {
   'daily.mod.tight': "窮屈：駒は最大 {n} + キング",
   'daily.mod.kingShield': "敵のキングにシールド",
   'daily.mod.enemyFirst': "敵が先手",
+  'daily.playBlack': "あなたは黒番：敵が先手",
   'daily.mod.traps': "自分の凍結地雷が最初から盤上に：{n}",
   'daily.mod.gorge': "峡谷：盤の端がふさがれている",
   'daily.mod.armor': "装甲：敵の駒{n}体にシールド",

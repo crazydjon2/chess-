@@ -29,9 +29,12 @@ export const STRENGTHS = {
   // scan = budget for trying EVERY card play, theirs against the chosen move
   // and our own
   // mate = how many moves ahead a forced king capture, cards included, is seen
+  // guard = the move about to be played is searched once more with the
+  // opponent's card allowed on each of their turns (cardPly plies deep,
+  // cardWidth plays per position): a move that loses the king so is dropped
   weak:   { depth: 1, nodes: 1500,  qDepth: 2, cardOptions: 3, noise: 0.35, worlds: 2 },
   normal: { depth: 2, nodes: 10000, qDepth: 4, cardOptions: 5, noise: 0.15, worlds: 4, replies: 3, mate: 2, mateNodes: 5000, scan: 6000 },
-  strong: { depth: 12, nodes: 25000, qDepth: 4, cardOptions: 6, noise: 0.05, worlds: 8, checks: 2, replies: 6, mate: 3, mateNodes: 10000, scan: 20000 },
+  strong: { depth: 12, nodes: 25000, qDepth: 4, cardOptions: 6, noise: 0.05, worlds: 8, checks: 2, replies: 6, mate: 3, mateNodes: 10000, scan: 20000, guard: { depth: 5, nodes: 20000, cardPly: 3, cardWidth: 3 } },
   // Fuzzing only: near-random play to reach weird positions.
   chaos:  { depth: 1, nodes: 300,   qDepth: 0, cardOptions: 2, noise: 25, cardChance: 0.35, worlds: 1 },
 }
@@ -42,6 +45,8 @@ function victimValue(gs, to) {
   if (t.type === 'king') return (t.hp ?? 1) > 1 ? 50 : 1000
   return pieceValue(t)
 }
+
+const moveId = m => (m.play ? m.play.cardId + '@' + m.play.target + ':' : '') + m.from + m.to
 
 function orderMoves(gs, moves, hot = null) {
   for (const m of moves) {
@@ -63,13 +68,14 @@ function kingHangs(gs) {
   return false
 }
 
-class Search {
+export class Search {
   constructor(me, mem, cfg, rng) {
     this.me = me; this.mem = mem; this.cfg = cfg; this.rng = rng
     this.nodes = 0
     this.path = [] // positions on the way to the one being looked at
     this.table = new Map() // position -> { depth, s, kind, best } already searched
     this.hot = new Map() // quiet moves that refuted something before: try early
+    this.cardCache = new Map() // position -> its few card plays worth a look
   }
   out() { return this.nodes > this.cfg.nodes }
 
@@ -115,30 +121,78 @@ class Search {
       const s = known.s > DECIDED ? known.s - ply : known.s < -DECIDED ? known.s + ply : known.s
       if (known.kind === 0 || (known.kind > 0 ? s >= beta : s <= alpha)) return s
     }
-    const moves = orderMoves(gs, legalMoves(gs, gs.turn), this.hot)
+    let moves = orderMoves(gs, legalMoves(gs, gs.turn), this.hot)
+    // A turn is "maybe a card, then a move": near the top of the tree the
+    // opponent's card goes with their move, so "card, move, card and move
+    // again" is seen like any plan. Only in the guard search (cfg.cardPly):
+    // everywhere it made the bot timid and slow. (Our own cards: at the root.)
+    if (ply % 2 === 1 && ply <= (this.cfg.cardPly ?? 0)) {
+      const withCards = []
+      for (const play of this.cardPlays(gs, key)) {
+        for (const m of orderMoves(play.state, legalMoves(play.state, gs.turn))) withCards.push({ ...m, play, o: m.o - 0.5 })
+      }
+      if (withCards.length) moves = [...moves, ...withCards].sort((x, y) => y.o - x.o)
+    }
     if (!moves.length) return -WIN / 2 // stuck = loses (no_moves), modulo rescue cards
-    const first = known?.best ? moves.findIndex(m => m.from + m.to === known.best) : -1
+    const first = known?.best ? moves.findIndex(m => moveId(m) === known.best) : -1
     if (first > 0) moves.unshift(...moves.splice(first, 1))
     let best = -Infinity, choice = null
     const floor = alpha
     this.path.push(same)
     for (const m of moves) {
-      const v = -this.negamax(quickMove(gs, m.from, m.to), depth - 1, -beta, -alpha, ply + 1, checks)
+      const v = -this.negamax(quickMove(m.play?.state ?? gs, m.from, m.to), depth - 1, -beta, -alpha, ply + 1, checks)
       if (v > best) { best = v; choice = m }
       if (v > alpha) alpha = v
       if (alpha >= beta) {
-        if (!gs.pieces[m.to]) this.hot.set(m.from + m.to, (this.hot.get(m.from + m.to) ?? 0) + depth * depth)
+        if (!gs.pieces[m.to] && !m.play) this.hot.set(m.from + m.to, (this.hot.get(m.from + m.to) ?? 0) + depth * depth)
         break
       }
       if (this.out()) break
     }
     this.path.pop()
     if (!this.out() && clock < 80) this.table.set(key, {
-      depth, best: choice && choice.from + choice.to,
+      depth, best: choice && moveId(choice),
       s: best > DECIDED ? best + ply : best < -DECIDED ? best - ply : best, // counted from here, not from the root
       kind: best >= beta ? 1 : best <= floor ? -1 : 0,
     })
     return best
+  }
+
+  // The side to move's card plays worth trying here: ones that act around a
+  // king (the shield on the king it walks with, a wall on a king's last free
+  // square) or on a piece that attacks or is attacked, best by the
+  // evaluation first. Through the real card engine: nothing here knows a card.
+  cardPlays(gs, key) {
+    const color = gs.turn
+    const hand = gs.cards?.[color]?.hand
+    if (gs.cardPlayedThisTurn || !hand?.length) return []
+    let out = this.cardCache.get(key)
+    if (out) return out
+    const kings = [kingSquare(gs, 'white'), kingSquare(gs, 'black')].filter(Boolean)
+    const fights = new Set()
+    for (const sq in gs.pieces) {
+      const p = gs.pieces[sq]
+      if (p.color === 'neutral' || p.frozen) continue
+      for (const to of chess.getLegalMoves(gs, sq)) {
+        const t = gs.pieces[to]
+        if (t && t.color !== p.color && t.color !== 'neutral') { fights.add(sq); fights.add(to) }
+      }
+    }
+    const near = sq => fights.has(sq) || kings.some(k => dist(k, sq) <= 2)
+    out = []
+    for (const cardId of new Set(hand.map(c => c.id))) {
+      let targets
+      try { targets = cards.getValidTargets(cardId, gs, color) } catch { targets = [] }
+      for (const target of targets) {
+        if (!near(target)) continue
+        const state = quickCard(gs, color, cardId, target)
+        this.nodes++
+        out.push({ cardId, target, state, s: evaluate(state, color, this.mem) })
+      }
+    }
+    out = out.sort((a, b) => b.s - a.s).slice(0, this.cfg.cardWidth ?? 2)
+    this.cardCache.set(key, out)
+    return out
   }
 
   // All root moves for the side to move, scored (iterative deepening).
@@ -497,6 +551,9 @@ function cardThreat(gs, me, plays, cfg, rng, budget) {
 // Re-ranks the best moves by what the opponent's cards could do to them.
 // LOST: the king falls by force, but the opponent still has to find how.
 const LOST = SURE + 2
+// A card risk lowers a move, but never below a king lost by force: a loss
+// that is only feared still beats one that is proven.
+const withRisk = (s, risk) => Math.max(s - 0.8 * risk, Math.min(s, -SURE) - 1)
 const MAX_JUDGED = 8 // (more while everything looked at loses something)
 function weighCardReplies(worlds, me, ranked, cfg, rng) {
   const them = opp(me)
@@ -523,7 +580,7 @@ function weighCardReplies(worlds, me, ranked, cfg, rng) {
       risk = Math.max(risk, t.risk)
       if (m.bound) s = Math.min(s, -t.base) // never searched exactly
     })
-    s -= 0.8 * risk
+    s = withRisk(s, risk)
     if (lost === 1) s = Math.min(s, s / 100 - LOST)
     else if (lost) s = Math.min(s, s * (1 - lost) - SURE * lost)
     judged.push({ ...m, s, risk, nexts, lost })
@@ -538,6 +595,14 @@ function weighCardReplies(worlds, me, ranked, cfg, rng) {
       const top = judged[0]
       if (checked.has(top) || top.lost) break
       checked.add(top)
+      if (cfg.guard && top.s > -SURE) {
+        const lost = top.nexts.some(next => {
+          const g = losesToCards(next, me, cfg, rng)
+          left -= g.nodes
+          return g.lost
+        })
+        if (lost) { top.s = Math.min(top.s, -LOST); continue }
+      }
       let risk = 0
       for (const next of top.nexts) {
         const bare = new Search(them, {}, { ...cfg, nodes: 3000, qDepth: 2, checks: 0 }, rng)
@@ -552,12 +617,26 @@ function weighCardReplies(worlds, me, ranked, cfg, rng) {
           : sure.reduce((a, o) => a + worth(new Search(them, {}, { ...cfg, nodes: 3000, qDepth: 2, checks: 0 }, rng).negamax(o, 2, -Infinity, Infinity)), 0) / sure.length - base
         risk = Math.max(risk, gain)
       }
-      if (risk > top.risk) { top.s -= 0.8 * (risk - top.risk); top.risk = risk }
+      if (risk > top.risk) { top.s = withRisk(top.s, risk - top.risk); top.risk = risk }
     }
     best = Math.max(...judged.map(m => m.s))
   }
   // the ones not looked at never pass the best of those that were
   return [...judged.map(({ nexts, lost, ...m }) => m), ...moves.slice(i).map(m => ({ ...m, s: Math.min(m.s, best) }))].sort((x, y) => y.s - x.s)
+}
+
+// "Card and move, then card and move again" is a plan the checks above see
+// only the first step of. Here the opponent may play a card on each of their
+// turns; only a lost king counts.
+function losesToCards(next, me, cfg, rng) {
+  const s = new Search(me, {}, { ...cfg, ...cfg.guard, checks: 0 }, rng)
+  // only a depth searched to the end counts: a cut-off one says anything
+  for (let d = 2; d <= cfg.guard.depth; d++) {
+    const v = -s.negamax(next, d, -Infinity, Infinity, 1)
+    if (s.out()) break
+    if (v <= -SURE) return { lost: true, nodes: s.nodes }
+  }
+  return { lost: false, nodes: s.nodes }
 }
 
 export function searchMoves(worlds, me, mem, cfg, rng, win = findWin(worlds, cfg)) {

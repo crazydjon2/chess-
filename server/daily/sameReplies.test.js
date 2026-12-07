@@ -13,8 +13,8 @@ const hand = ['unstable', 'smoke_screen', 'meteor']
 
 async function play(level, player, { reversed, offers } = {}) {
   const spec = {
-    ...withBudget(generateCandidate('2026-12-04', 0), 200), botLevel: level, maxPieces: 20, banned: [],
-    freeCards: [], enemyFirst: false, mines: [], playerMines: [],
+    ...withBudget(generateCandidate('2026-12-05', 0), 200), botLevel: level, maxPieces: 20, banned: [],
+    freeCards: [], enemyFirst: false, mines: [], playerMines: [], playerColor: 'white',
   }
   spec.enemy = { ...spec.enemy, cards: ['smoke_screen', 'unstable', 'meteor'] }
   const sockets = new Map()

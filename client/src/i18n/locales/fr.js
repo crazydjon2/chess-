@@ -433,6 +433,7 @@ export default {
   'daily.mod.tight': "À l’étroit : {n} pièces max + roi",
   'daily.mod.kingShield': "Le roi ennemi a un bouclier",
   'daily.mod.enemyFirst': "L’ennemi joue en premier",
+  'daily.playBlack': "Vous jouez les noirs : l’ennemi joue en premier",
   'daily.mod.traps': "Tes mines de gel sont déjà posées : {n}",
   'daily.mod.gorge': "Gorge : les bords sont fermés",
   'daily.mod.armor': "Armure : {n} pièces ennemies ont un bouclier",

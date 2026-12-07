@@ -433,6 +433,7 @@ export default {
   'daily.mod.tight': "Тісно: не більше {n} фігур + король",
   'daily.mod.kingShield': "Король ворога зі щитом",
   'daily.mod.enemyFirst': "Ворог ходить першим",
+  'daily.playBlack': "Ви за чорних: ворог ходить першим",
   'daily.mod.traps': "Твої міни заморожування вже на полі: {n}",
   'daily.mod.gorge': "Ущелина: краї поля перекриті",
   'daily.mod.armor': "Броня: щит у {n} фігур ворога",

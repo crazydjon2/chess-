@@ -16,7 +16,7 @@ import {
 } from './rooms.js'
 import { createBotRoom, createDailyRoom, onRoomUpdate } from './bot.js'
 import { createDailyService } from './daily/service.js'
-import { dayKey, dayNumber, msToNextDay, DAILY_EPOCH } from '../client/src/game/daily.js'
+import { dayKey, dayNumber, msToNextDay, DAILY_EPOCH, dailyPlayer } from '../client/src/game/daily.js'
 import { dailyMeta, withMeta } from './ogMeta.js'
 import { readFileSync } from 'fs'
 import { openStatsDb, createRoundRecorder, DEFAULT_DB, BALANCE_VERSION } from './stats.js'
@@ -52,7 +52,7 @@ if (process.env.DAILY !== 'off') {
 }
 setDailySource(() => daily.today())
 setDailyHook((room, match) => {
-  const seat = room.players.white
+  const seat = room.players[dailyPlayer(match.daily)]
   if (seat && !seat.bot) daily.record(match.daily.id, seat.vid ?? null, seat.name ?? null, match.dailyResult)
 })
 

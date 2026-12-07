@@ -3,7 +3,7 @@
 // smallest multiple of the enemy's worth the AI can win with at least half
 // the time. A day nothing wins is thrown away (generate the next attempt).
 import { submitPick, submitDone, isDraftComplete, defaultKingSquare } from '../../client/src/game/draftEngine.js'
-import { createDailyDraft, createDailyBattle, dailyScore, DAILY_PLAYER, DAILY_ENEMY } from '../../client/src/game/daily.js'
+import { createDailyDraft, createDailyBattle, dailyScore, dailyPlayer, dailyEnemy } from '../../client/src/game/daily.js'
 import { tryMove, tryPlayCard } from '../gameEngine.js'
 import { humanDrafter } from '../../tools/balance/lib/ai/draftAI.js'
 import { squareForPick, kingSquareFor } from '../../tools/balance/lib/ai/placementAI.js'
@@ -22,7 +22,7 @@ function recruit(spec, rng, persona) {
   let ds = createDailyDraft(spec, 0)
   const policy = humanDrafter(persona)
   const st = {}
-  const me = DAILY_PLAYER
+  const me = dailyPlayer(spec), DAILY_ENEMY = dailyEnemy(spec)
   const ksq = kingSquareFor(spec.board, me, {}, ds.placed[DAILY_ENEMY], rng) ?? defaultKingSquare(ds, me)
   ds = submitPick(ds, me, { kind: 'piece', pieceType: 'king', square: ksq }, 0).draftState
   for (let guard = 0; guard < 60 && !isDraftComplete(ds); guard++) {
@@ -40,6 +40,7 @@ export function playDaily(spec, rng, persona = 'aggro', strength = 'normal', ene
   const ds = recruit(spec, rng, persona)
   let gs = createDailyBattle(spec, ds, 0)
   const mem = { white: newMemory(), black: newMemory() }
+  const DAILY_PLAYER = dailyPlayer(spec), DAILY_ENEMY = dailyEnemy(spec)
   const cfgs = { [DAILY_PLAYER]: STRENGTHS[strength], [DAILY_ENEMY]: STRENGTHS[enemyStrength] }
   let result = null
   for (let ply = 0; ply < MAX_PLIES && !result; ply++) {

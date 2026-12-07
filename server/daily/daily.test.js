@@ -18,7 +18,7 @@ describe('daily generator', () => {
     expect(generateCandidate('2026-12-05', 1)).not.toEqual(generateCandidate('2026-12-05'))
   })
 
-  it('produces sane days: king on the enemy home ranks, 1–2 mods, no blocked/occupied overlap', () => {
+  it('produces sane days: king on the enemy home ranks, 1–3 mods (the third only a queen/shield curb), no blocked/occupied overlap', () => {
     for (const k of KEYS) {
       const d = generateCandidate(k)
       const { rows, cols, blockedCells } = d.board
@@ -26,12 +26,14 @@ describe('daily generator', () => {
       const enemy = Object.entries(d.enemy.placed)
       expect(enemy.filter(([, t]) => t === 'king')).toHaveLength(1)
       for (const [sq] of enemy) {
-        expect(parseInt(sq.slice(1))).toBeGreaterThanOrEqual(rows - 1)
+        if (d.playerColor === 'black') expect(parseInt(sq.slice(1))).toBeLessThanOrEqual(2)
+        else expect(parseInt(sq.slice(1))).toBeGreaterThanOrEqual(rows - 1)
         expect(sq.charCodeAt(0) - 97).toBeLessThan(cols)
         expect(blocked.has(sq)).toBe(false)
       }
       expect(d.mods.length).toBeGreaterThanOrEqual(1)
-      expect(d.mods.length).toBeLessThanOrEqual(2)
+      expect(d.mods.length).toBeLessThanOrEqual(3)
+      if (d.mods.length === 3) expect(d.mods[2]).toMatchObject(d.mods[2].id === 'pieceBan' ? { piece: 'queen' } : d.mods[2].id === 'kingShield' ? {} : { id: 'cardBan', cards: ['shield'] })
       for (const sq of [...d.neutral, ...d.mines]) {
         expect(blocked.has(sq)).toBe(false)
         expect(d.enemy.placed[sq]).toBeUndefined()
@@ -211,5 +213,65 @@ describe('daily service', () => {
     expect(streakOf(['2026-12-02', '2026-12-01'], '2026-12-03')).toBe(2) // today not played yet
     expect(streakOf(['2026-12-01'], '2026-12-03')).toBe(0)
     expect(streakInfo(['2026-12-03', '2026-12-01'], '2026-12-03').week).toEqual([false, false, false, false, true, false, true])
+  })
+})
+
+describe('daily queen + shield', () => {
+  it('every day that leaves both open takes one out or shields the enemy king, never banning what the day hands out', async () => {
+    const { generateCandidate } = await import('./generate.js')
+    const { SHOP_PRICES } = await import('../../client/src/game/economy.js')
+    const { CARD_DEFS } = await import('../../client/src/game/cards.js')
+    let open = 0
+    for (let i = 0; i < 200; i++) {
+      const d = generateCandidate(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10), 0)
+      const q = d.banned.pieces.includes('queen'), s = d.banned.cards.includes('shield')
+      if (!q && !s && d.cardCosts.shield <= CARD_DEFS.shield.cost && d.prices.queen <= SHOP_PRICES.queen && !d.enemyKingShield) open++
+      if (s) expect(d.freeCards).not.toContain('shield')
+      if (q) expect(d.prices.queen).toBeGreaterThanOrEqual(SHOP_PRICES.queen)
+      for (const id of ['pieceBan', 'cardBan']) expect(d.mods.filter(m => m.id === id && (m.piece === 'queen' || m.cards?.includes('shield'))).length).toBeLessThanOrEqual(1)
+    }
+    expect(open).toBe(0)
+  })
+})
+
+describe('daily black days', () => {
+  it('every other day the player is black, the board turned round', async () => {
+    const { generateCandidate, playerColorFor } = await import('./generate.js')
+    const keys = ['2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04']
+    expect(keys.map(playerColorFor).sort()).toEqual(['black', 'black', 'white', 'white'])
+    for (const key of keys) {
+      const day = generateCandidate(key, 0)
+      const enemyRanks = Object.keys(day.enemy.placed).map(s => parseInt(s.slice(1), 10))
+      if (day.playerColor === 'black') {
+        expect(Math.max(...enemyRanks)).toBeLessThanOrEqual(2)
+        expect(day.mods.map(m => m.id)).not.toContain('enemyFirst')
+      } else expect(Math.min(...enemyRanks)).toBeGreaterThanOrEqual(day.board.rows - 1)
+      const blocked = new Set(day.board.blockedCells)
+      for (const s of [...Object.keys(day.enemy.placed), ...day.neutral, ...day.mines, ...day.playerMines]) expect(blocked.has(s)).toBe(false)
+    }
+  })
+
+  it('a black day plays through: player recruits black, the enemy (white) moves first, the score counts black', async () => {
+    const { generateCandidate, withBudget } = await import('./generate.js')
+    const { playDaily } = await import('./validate.js')
+    const { createDailyDraft, createDailyBattle, dailyPlayer } = await import('../../client/src/game/daily.js')
+    const key = ['2027-02-01', '2027-02-02'].find(k => generateCandidate(k, 0).playerColor === 'black')
+    const spec = withBudget(generateCandidate(key, 0), 1.75)
+    expect(dailyPlayer(spec)).toBe('black')
+    const ds = createDailyDraft(spec, 0)
+    expect(ds.budgets.black).toBe(spec.budget)
+    expect(ds.done).toEqual({ white: true, black: false })
+    expect(ds.placed.white).toEqual(spec.enemy.placed)
+    const gs = createDailyBattle(spec, { ...ds, placed: { ...ds.placed, black: { [Object.keys(spec.enemy.placed)[0].replace(/\d+$/, String(spec.board.rows))]: 'king' } } }, 0)
+    expect(gs.turn).toBe('white')
+    // each side's cards in its own hand
+    const withCards = { ...ds, placed: { ...ds.placed, black: { [Object.keys(spec.enemy.placed)[0].replace(/d+$/, String(spec.board.rows))]: 'king' } },
+      picks: { white: { ...ds.picks.white, cards: ['shield'] }, black: { ...ds.picks.black, cards: ['meteor', 'freeze'] } } }
+    const armed = createDailyBattle(spec, withCards, 0)
+    expect(armed.cards.black.hand.map(c => c.id).sort()).toEqual(['freeze', 'meteor'])
+    expect(armed.cards.white.hand.map(c => c.id)).toEqual(['shield'])
+    const r = playDaily(spec, (await import('../../tools/balance/lib/rng.js')).mulberry32(3), 'aggro', 'normal')
+    expect(r.spent).toBeGreaterThan(0)
+    expect(r.moves).toBeGreaterThan(0)
   })
 })

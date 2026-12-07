@@ -11,6 +11,7 @@ import * as rooms from './rooms.js'
 import { resolveDraftPolicy } from '../tools/balance/lib/ai/draftAI.js'
 import { squareForPick, kingSquareFor } from '../tools/balance/lib/ai/placementAI.js'
 import { defaultKingSquare } from '../client/src/game/draftEngine.js'
+import { dailyPlayer } from '../client/src/game/daily.js'
 import { newMemory, perceive } from '../tools/balance/lib/ai/perception.js'
 import { withRandom } from '../client/src/game/random.js'
 import { evaluate } from '../tools/balance/lib/ai/eval.js'
@@ -82,12 +83,12 @@ function botSocket(room) {
   return s
 }
 
-// Daily challenge: the player is always white, the bot plays the day's
+// Daily challenge: the player takes the day's side (white or black), the bot plays the day's
 // fixed enemy army (it never recruits — see client/src/game/daily.js) at the
 // same strength the day was validated against (server/daily/validate.js).
 const dailyLevel = spec => spec.botLevel ?? 'normal' // days built before botLevel existed
 export function createDailyRoom(io, socket, { name, spec }) {
-  return createBotRoom(io, socket, { level: dailyLevel(spec), color: 'white', name, daily: spec })
+  return createBotRoom(io, socket, { level: dailyLevel(spec), color: dailyPlayer(spec), name, daily: spec })
 }
 
 export function createBotRoom(io, socket, { level, color, name, daily = null } = {}) {

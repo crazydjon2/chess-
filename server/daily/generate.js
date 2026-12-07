@@ -8,7 +8,7 @@ import { CARD_DEFS } from '../../client/src/game/cards.js'
 import { mulberry32 } from '../../tools/balance/lib/rng.js'
 
 // Bump to have days that haven't started yet rebuilt (service.js ensureAhead).
-export const GENERATOR_VERSION = 5
+export const GENERATOR_VERSION = 6
 // Who plays the enemy army (bot.js BOT_LEVELS). Stored with the day, so a
 // change never hits a leaderboard that's already running.
 const BOT_LEVEL = 'strong'
@@ -329,7 +329,8 @@ const MODS = {
 
   // how the game runs
   tight: ['rule', (d) => { d.maxPieces = 6; return { n: 5 } }],
-  enemyFirst: ['rule', (d) => { d.enemyFirst = true; return {} }],
+  // (on a black day the enemy is white and moves first anyway)
+  enemyFirst: ['rule', (d) => { if (d.playerColor === 'black') return null; d.enemyFirst = true; return {} }],
   blitz: ['rule', (d) => { d.speedMult = 2; return {} }],
 }
 export const MOD_IDS = Object.keys(MODS)
@@ -365,11 +366,57 @@ export function enemyValue(day) {
   let v = Object.values(day.enemy.placed).reduce((s, t) => s + (SHOP_PRICES[t] ?? 0), 0)
   v += (day.enemy.cards ?? []).reduce((s, c) => s + CARD_DEFS[c].cost, 0)
   if (day.enemyKingShield) v += CARD_DEFS.shield.cost
-  if (day.enemyFirst) v += 4
+  if (day.enemyFirst || day.playerColor === 'black') v += 4
   v += (day.mines?.length ?? 0) * 2
   v += (day.enemyArmor?.length ?? 0) * 6
   v -= (day.playerMines?.length ?? 0) * 2
   return Math.max(10, v)
+}
+
+// Queen + shield on the queen is the cheapest way through most days, on any
+// terrain (balance lab, local/testing/daily/combo.mjs). When neither half of
+// it is already held back by the day, every other such day takes one of them
+// out of the shop (shown as a ban modifier); the rest give the enemy king a
+// shield — the one counter that takes the combo's edge away.
+function curbQueenShield(day, rng) {
+  const queenOut = day.banned.pieces.includes('queen') || day.prices.queen > SHOP_PRICES.queen
+  const shieldOut = day.banned.cards.includes('shield') || day.cardCosts.shield > CARD_DEFS.shield.cost
+  if (queenOut || shieldOut) return
+  const queenPushed = day.prices.queen < SHOP_PRICES.queen
+  const shieldPushed = day.freeCards.includes('shield') || day.cardCosts.shield < CARD_DEFS.shield.cost
+  if (rng() < 0.5 || (queenPushed && shieldPushed)) {
+    if (!day.enemyKingShield) {
+      day.enemyKingShield = true
+      day.mods.push({ id: 'kingShield' })
+    }
+    return
+  }
+  if (shieldPushed || (!queenPushed && rng() < 0.5)) {
+    day.banned.pieces.push('queen')
+    day.mods.push({ id: 'pieceBan', piece: 'queen' })
+  } else {
+    day.banned.cards.push('shield')
+    const ban = day.mods.find(m => m.id === 'cardBan')
+    if (ban) ban.cards = [...ban.cards, 'shield']
+    else day.mods.push({ id: 'cardBan', cards: ['shield'] })
+  }
+}
+
+// Every other day the player takes black. The day is built as usual (enemy
+// at the top) and then turned round, so the player still sees it from below.
+export const playerColorFor = key => (Math.floor(Date.parse(key + 'T00:00:00Z') / DAY_MS) % 2 ? 'black' : 'white')
+function turnRound(day) {
+  const { rows, cols } = day.board
+  const m = s => mirror(s, rows, cols)
+  return {
+    ...day,
+    board: { ...day.board, blockedCells: day.board.blockedCells.map(m).sort() },
+    enemy: { ...day.enemy, placed: Object.fromEntries(Object.entries(day.enemy.placed).map(([s, t]) => [m(s), t])) },
+    neutral: day.neutral.map(m),
+    mines: day.mines.map(m),
+    playerMines: day.playerMines.map(m),
+    enemyArmor: day.enemyArmor.map(m),
+  }
 }
 
 export function generateCandidate(key, attempt = 0) {
@@ -393,6 +440,7 @@ export function generateCandidate(key, attempt = 0) {
     enemyArmor: [],
     enemyKingShield: false,
     enemyFirst: false,
+    playerColor: playerColorFor(key),
     speedMult: 1,
     mods: [],
     budget: 0,
@@ -411,8 +459,9 @@ export function generateCandidate(key, attempt = 0) {
   }
   // a free card that the day also bans would be a contradiction — unban it
   day.banned.cards = [...new Set(day.banned.cards)].filter(c => !day.freeCards.includes(c))
+  curbQueenShield(day, rng)
   day.enemyValue = enemyValue(day)
-  return day
+  return day.playerColor === 'black' ? turnRound(day) : day
 }
 
 export function withBudget(day, factor) {

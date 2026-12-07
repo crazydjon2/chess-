@@ -433,6 +433,7 @@ export default {
   'daily.mod.tight': "Apretado: hasta {n} piezas + rey",
   'daily.mod.kingShield': "El rey enemigo tiene escudo",
   'daily.mod.enemyFirst': "El enemigo mueve primero",
+  'daily.playBlack': "Juegas con negras: el enemigo mueve primero",
   'daily.mod.traps': "Tus minas de congelación ya están en el campo: {n}",
   'daily.mod.gorge': "Desfiladero: los bordes están cerrados",
   'daily.mod.armor': "Armadura: {n} piezas enemigas con escudo",

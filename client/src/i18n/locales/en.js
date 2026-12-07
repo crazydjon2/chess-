@@ -433,6 +433,7 @@ export default {
   'daily.mod.tight': "Tight: up to {n} pieces + king",
   'daily.mod.kingShield': "Enemy king has a shield",
   'daily.mod.enemyFirst': "Enemy moves first",
+  'daily.playBlack': "You play black: the enemy moves first",
   'daily.mod.traps': "Your freeze mines are already on the field: {n}",
   'daily.mod.gorge': "Gorge: the edges are walled off",
   'daily.mod.armor': "Armor: {n} enemy pieces have a shield",
