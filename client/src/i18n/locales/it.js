@@ -32,7 +32,7 @@ export default {
   'card.barricade.name': 'Pietra',
   'card.barricade.desc': 'Piazza una pietra da 2 HP su una casa libera. L\'avversario può spezzarla come un pezzo normale.',
   'card.add_cell.name': 'Aggiungi casa',
-  'card.add_cell.desc': 'Aggiunge una nuova casa oltre il bordo della scacchiera, ampliando il campo.',
+  'card.add_cell.desc': "Riempie un buco della scacchiera.",
   'card.freeze.name': 'Mina gelante',
   'card.freeze.desc': 'Piazza una mina invisibile su una casa libera. Il pezzo nemico che ci finisce sopra resta bloccato e salta il turno successivo. L\'avversario sa che c\'è una mina, ma non dove.',
   'card.smoke_screen.name': 'Cortina fumogena',

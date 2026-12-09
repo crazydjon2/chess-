@@ -32,7 +32,7 @@ export default {
   'card.barricade.name': 'Piedra',
   'card.barricade.desc': 'Coloca una piedra de 2 HP en una casilla libre. El rival puede romperla como una pieza normal.',
   'card.add_cell.name': 'Añadir casilla',
-  'card.add_cell.desc': 'Añade una casilla nueva más allá del borde del tablero, ampliando el campo.',
+  'card.add_cell.desc': "Rellena un hueco del tablero.",
   'card.freeze.name': 'Mina congelante',
   'card.freeze.desc': 'Coloca una mina invisible en una casilla libre. La pieza enemiga que la pise queda atrapada y pierde su siguiente turno. El rival sabe que hay una mina, pero no dónde.',
   'card.smoke_screen.name': 'Cortina de humo',

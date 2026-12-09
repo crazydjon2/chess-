@@ -45,9 +45,11 @@ describe('the bot and cards', { timeout: 30000 }, () => {
 
   // A card whose effect the evaluation can't see would be played blindly and
   // never feared. If this fails for a new card, add a term at a HOOK in eval.js.
+  // (b3 / g6: a hole in front of each side's pawn — filling it helps only
+  // that side; d4 opens the rooks' file for both)
   it.each(CARD_IDS)('sees what %s does, for either side', id => {
     const gs = battle({ b1: 'king', b2: 'pawn', d1: 'rook', e4: 'knight' }, { g8: 'king', g7: 'pawn', d8: 'rook', c5: 'bishop' }, [id], [id], 'white',
-      { rows: 8, cols: 8, blockedCells: ['d4', 'f3'] })
+      { rows: 8, cols: 8, blockedCells: ['d4', 'f3', 'b3', 'g6'] })
     for (const color of ['white', 'black']) {
       const now = { ...gs, turn: color }
       const spent = { ...now, cards: { ...now.cards, [color]: { hand: [], used: [] } } }

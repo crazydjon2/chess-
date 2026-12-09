@@ -32,7 +32,7 @@ export default {
   'card.barricade.name': 'Kaya',
   'card.barricade.desc': 'Boş bir kareye 2 HP\'lik bir kaya koyar. Rakip onu normal bir taş gibi kırabilir.',
   'card.add_cell.name': 'Kare ekle',
-  'card.add_cell.desc': 'Tahtanın kenarının ötesine yeni bir kare ekleyerek oyun alanını genişletir.',
+  'card.add_cell.desc': "Tahtadaki bir deliği kapatır.",
   'card.freeze.name': 'Dondurucu mayın',
   'card.freeze.desc': 'Boş bir kareye görünmez bir mayın döşer. Üzerine basan rakip taş takılır ve sıradaki hamlesini kaçırır. Rakip bir yerde mayın olduğunu bilir ama nerede olduğunu görmez.',
   'card.smoke_screen.name': 'Sis perdesi',

@@ -17,7 +17,8 @@ describe('add_cell on a blocked map hole', () => {
     )
 
     const targets = getValidTargets('add_cell', gs, 'white')
-    expect(targets).toContain('c3')
+    // only holes inside the board — never a cell past its edge
+    expect(targets).toEqual(['c3'])
 
     const next = applyCardEffect('add_cell', gs, 'c3', 'white')
     expect(next.board.extraCells).toContain('c3')
@@ -144,7 +145,7 @@ describe('unstable targeting', () => {
 describe('hasRescueCard', () => {
   // A rook walled into a corner by two blocked holes (a2, b1) has zero
   // legal moves on its own — a genuine "no_moves" position — but add_cell
-  // can carve out a brand-new square (a0) directly adjacent to it.
+  // can fill one of those holes and let it out.
   function boxedRookState(cardIds) {
     const boardPattern = { rows: 3, cols: 3, blockedCells: ['a2', 'b1'] }
     return createDraftRoundState(

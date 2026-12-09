@@ -32,7 +32,7 @@ export default {
   'card.barricade.name': 'Pierre',
   'card.barricade.desc': 'Place une pierre à 2 PV sur une case libre. L\'adversaire peut la briser comme une pièce normale.',
   'card.add_cell.name': 'Ajouter une case',
-  'card.add_cell.desc': 'Ajoute une nouvelle case au-delà du bord de l\'échiquier pour agrandir le terrain.',
+  'card.add_cell.desc': "Comble un trou de l'échiquier.",
   'card.freeze.name': 'Mine gelante',
   'card.freeze.desc': 'Pose une mine invisible sur une case libre. La pièce ennemie qui marche dessus reste bloquée et passe son prochain tour. L\'adversaire sait qu\'une mine existe, mais pas où.',
   'card.smoke_screen.name': 'Écran de fumée',

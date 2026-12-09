@@ -32,7 +32,7 @@ export default {
   'card.barricade.name': 'Kamień',
   'card.barricade.desc': 'Stawia kamień z 2 HP na wolnym polu. Przeciwnik może go rozbić jak zwykłą figurę.',
   'card.add_cell.name': 'Dodaj pole',
-  'card.add_cell.desc': 'Dodaje jedno nowe pole za krawędzią planszy, poszerzając teren gry.',
+  'card.add_cell.desc': "Zapełnia jedną dziurę w planszy.",
   'card.freeze.name': 'Mina mrożąca',
   'card.freeze.desc': 'Kładzie niewidzialną minę na wolnym polu. Wroga figura, która na nią wejdzie, utyka i traci następny ruch. Przeciwnik wie, że gdzieś jest mina, ale nie wie gdzie.',
   'card.smoke_screen.name': 'Zasłona dymna',

@@ -117,25 +117,10 @@ function rawTargets(cardId, gameState, playerColor) {
     }
 
     case 'add_cell': {
-      // All 4 directions: cells adjacent to an existing valid square OR a
-      // blocked hole that don't yet exist. Anchoring on valid squares alone
-      // would miss a brand-new cell whose only in-bounds neighbor is a hole
-      // sitting right on the rectangle's edge (that hole itself is never
-      // "valid", so nothing would ever walk outward from it).
+      // Fills a hole in the board — never grows it past its edge (cells
+      // outside the rectangle broke the layout and were rarely worth it).
       const validSqs = getValidSquares(board)
-      const anchors  = new Set([...validSqs, ...(board.blockedCells ?? [])])
-      const candidates = new Set()
-      anchors.forEach(sq => {
-        const col  = sq.charCodeAt(0) - 97
-        const rank = parseInt(sq.slice(1))
-        for (const [dc, dr] of [[0,1],[0,-1],[1,0],[-1,0]]) {
-          const nc = col + dc, nr = rank + dr
-          if (nc < -10 || nc > 34 || nr < -10 || nr > 34) continue
-          const nsq = `${String.fromCharCode(97 + nc)}${nr}`
-          if (!validSqs.has(nsq)) candidates.add(nsq)
-        }
-      })
-      return [...candidates]
+      return (board.blockedCells ?? []).filter(sq => !validSqs.has(sq))
     }
 
     // A hidden mine, laid on any free square — see cardEffects.js. Same

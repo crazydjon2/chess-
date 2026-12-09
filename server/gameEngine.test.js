@@ -136,8 +136,8 @@ describe('meteor integration (tryPlayCard + tryMove ticking/detonation)', () => 
 
 describe('no_moves suppressed while a rescue card is available', () => {
   // A rook walled into a corner by two blocked holes (a2, b1) has zero
-  // legal moves on its own — genuinely stuck — but add_cell can carve out
-  // a brand-new square (a0) right next to it.
+  // legal moves on its own — genuinely stuck — but add_cell can fill one
+  // of those holes and let it out.
   function boxedRookState(cardIds) {
     const tinyBoard = { rows: 3, cols: 3, blockedCells: ['a2', 'b1'] }
     const gs = createDraftRoundState(
@@ -159,12 +159,12 @@ describe('no_moves suppressed while a rescue card is available', () => {
     expect(res.gameState.turn).toBe('white')
     expect(res.result).toBeNull() // NOT no_moves — white can still try add_cell
 
-    // White plays their rescue card, carving out a0 right next to the rook...
-    const cardRes = tryPlayCard(res.gameState, 'white', 'add_cell', 'a0')
+    // White plays their rescue card, filling the a2 hole above the rook...
+    const cardRes = tryPlayCard(res.gameState, 'white', 'add_cell', 'a2')
     expect(cardRes.error).toBeUndefined()
-    expect(cardRes.gameState.board.extraCells).toContain('a0')
+    expect(cardRes.gameState.board.extraCells).toContain('a2')
     // ...and now genuinely has a legal move.
-    expect(getLegalMoves(cardRes.gameState, 'a1')).toContain('a0')
+    expect(getLegalMoves(cardRes.gameState, 'a1')).toContain('a2')
   })
 
   it('still ends the round with no_moves once white has no card that could rescue the position', () => {

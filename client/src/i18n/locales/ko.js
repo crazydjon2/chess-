@@ -32,7 +32,7 @@ export default {
   'card.barricade.name': '바위',
   'card.barricade.desc': '빈 칸에 HP 2의 바위를 놓습니다. 상대는 일반 기물처럼 부술 수 있습니다.',
   'card.add_cell.name': '칸 추가',
-  'card.add_cell.desc': '보드 가장자리 밖에 새 칸을 하나 추가해 전장을 넓힙니다.',
+  'card.add_cell.desc': "보드의 구멍 하나를 메웁니다.",
   'card.freeze.name': '빙결 지뢰',
   'card.freeze.desc': '빈 칸에 보이지 않는 지뢰를 설치합니다. 밟은 적 기물은 묶여서 다음 턴을 건너뜁니다. 상대는 지뢰가 있다는 것은 알지만 위치는 모릅니다.',
   'card.smoke_screen.name': '연막',

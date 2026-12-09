@@ -32,7 +32,7 @@ export default {
   'card.barricade.name': 'Stone',
   'card.barricade.desc': 'Places a 2 HP stone on an empty square. The opponent can smash it like a regular piece.',
   'card.add_cell.name': 'Add Square',
-  'card.add_cell.desc': 'Adds one new square beyond the edge of the board, expanding the field.',
+  'card.add_cell.desc': "Fills one hole in the board.",
   'card.freeze.name': 'Freeze Mine',
   'card.freeze.desc': 'Lays an invisible mine on an empty square. An enemy piece that steps on it gets stuck and skips its next turn. The opponent knows a mine is out there, but not where.',
   'card.smoke_screen.name': 'Smoke Screen',

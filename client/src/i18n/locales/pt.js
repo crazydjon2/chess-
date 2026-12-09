@@ -32,7 +32,7 @@ export default {
   'card.barricade.name': 'Pedra',
   'card.barricade.desc': 'Coloca uma pedra com 2 HP numa casa livre. O adversário pode parti-la como uma peça comum.',
   'card.add_cell.name': 'Adicionar casa',
-  'card.add_cell.desc': 'Adiciona uma nova casa além da borda do tabuleiro, ampliando o campo.',
+  'card.add_cell.desc': "Tapa um buraco do tabuleiro.",
   'card.freeze.name': 'Mina congelante',
   'card.freeze.desc': 'Planta uma mina invisível numa casa livre. A peça inimiga que pisar nela fica presa e perde o próximo turno. O adversário sabe que há uma mina, mas não onde.',
   'card.smoke_screen.name': 'Cortina de fumaça',

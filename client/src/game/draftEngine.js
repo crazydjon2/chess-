@@ -71,6 +71,8 @@ function copiesOwned(draftState, color, item) {
 export function nextItemCost(draftState, color, item) {
   const rules = draftState.rules ?? null
   if (isBanned(rules, item)) return Infinity
+  // "Add square" only fills holes — not for sale on a board without any.
+  if (item.kind === 'card' && item.cardId === 'add_cell' && draftState.board && !(draftState.board.blockedCells ?? []).length) return Infinity
   // Cards the day's rules handed out for free don't count as copies bought.
   const gifted = item.kind === 'card' ? (draftState.freeCards?.[color] ?? []).filter(id => id === item.cardId).length : 0
   return baseCost(item, rules) + (copiesOwned(draftState, color, item) - gifted) * duplicateStep(item, rules)

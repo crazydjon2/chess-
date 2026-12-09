@@ -32,7 +32,7 @@ export default {
   'card.barricade.name': '石头',
   'card.barricade.desc': '在空格上放置一块 2 HP 的石头。对手可以像吃普通棋子一样击碎它。',
   'card.add_cell.name': '增加格子',
-  'card.add_cell.desc': '在棋盘边缘外增加一个新格子，扩大战场。',
+  'card.add_cell.desc': "填补棋盘上的一个洞。",
   'card.freeze.name': '冰冻地雷',
   'card.freeze.desc': '在空格上埋下一颗隐形地雷。踩到它的敌方棋子会被困住并跳过下一回合。对手知道某处有地雷，但看不到位置。',
   'card.smoke_screen.name': '烟幕',

@@ -10,6 +10,8 @@
   overflow: hidden;
 }
 .mx-header, .mx-body { position: relative; z-index: 1; }
+/* above the body: the score floats and popovers drop out of the header */
+.mx-header { z-index: 2; }
 
 /* ── Header ─────────────────────────────────────────────────────────── */
 .mx-header {
@@ -227,10 +229,14 @@
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding: 10px 10px 12px;
+  /* top room: a picked tile rises 4px and its price badge pokes up 7px —
+     the scroll box would cut it */
+  padding: 14px 10px 12px;
   scrollbar-width: none;
 }
 .mx-tray-strip::-webkit-scrollbar { display: none; }
+/* cards scrolled past an edge fade out instead of being cut */
+.mx-tray-strip { mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%); }
 .cd-tile {
   position: relative;
   flex-shrink: 0;
@@ -374,6 +380,7 @@
 }
 .mx-banner-text { flex: 1; font-weight: 700; font-size: 15px; min-width: 0; }
 @keyframes mx-banner-in { from { opacity: 0; transform: translate(-50%, -16px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes mx-hint-mid { from { opacity: 0; transform: translate(-50%, calc(-50% - 16px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
 
 .mx-opp-left {
   position: absolute;
@@ -563,14 +570,22 @@
     row-gap: 12px;
   }
   .mx-body > .mx-log, .mx-right { display: none; }
-  .mx-tray { display: block; grid-area: tray; position: relative; border-radius: 18px; }
+  /* min-width 0: a grid item is as wide as its content by default, and the
+     card strip's content is wider than the screen */
+  .mx-tray { display: block; grid-area: tray; position: relative; border-radius: 18px; min-width: 0; }
 
   .pc-card { padding: 10px 14px; gap: 8px; }
   .pc-head { gap: 12px; flex-wrap: nowrap; }
   .pc-recruit, .pc-chips.block, .pc-caps.block { display: none; }
+  /* the board fills the area here, so a hint up top lands on the enemy's
+     ranks — the middle ranks are empty during the recruit */
+  .mx-board .mx-hint { top: 50%; transform: translate(-50%, -50%); animation-name: mx-hint-mid; }
   .pc-recruit-inline { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
-  .pc-action.inline { display: flex; }
-  .pc-action .ui-btn { min-width: 0; height: 40px; padding: 0 14px; }
+  .pc-action.inline { display: flex; order: 6; }
+  .pc-action .ui-btn { min-width: 0; height: 36px; padding: 0 16px; }
+  .pc-head:has(.pc-action) { flex-wrap: wrap; }
+  /* 55% basis: too wide for the first row, so chips + button make the second */
+  .pc-head:has(.pc-action) .pc-chips.inline { order: 5; flex: 1 0 55%; width: auto; min-width: 0; }
   .pc-chips.inline { display: flex; gap: 6px; min-width: 0; overflow: hidden; }
   .pc-chips.inline.portrait-only { display: flex; }
   .pc-caps.inline {
@@ -621,7 +636,7 @@
   .cd-tile { width: 82px; }
   .cd-tile-art .card-icon { height: 50px !important; }
   .cd-tile-name { font-size: 11px; min-height: 28px; }
-  .mx-tray-strip { padding: 8px 8px 10px; gap: 6px; }
+  .mx-tray-strip { padding: 12px 8px 10px; gap: 6px; }
   .pk-opt { width: 54px; height: 66px; }
   .pk-ok { width: 58px; height: 66px; }
   .pr-opt { width: 64px; height: 64px; }
@@ -737,8 +752,8 @@
 /* Daily recruit: "to battle" (on the player card) pulses — buying is optional there. */
 .mx-pulse { animation: mx-pulse 1.4s ease-in-out infinite; }
 @keyframes mx-pulse {
-  0%, 100% { box-shadow: var(--sh-accent), 0 0 0 0 rgba(242, 183, 64, 0.55); }
-  50% { box-shadow: var(--sh-accent), 0 0 0 9px rgba(242, 183, 64, 0); }
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.07); filter: brightness(1.15); }
 }
 @media (prefers-reduced-motion: reduce) { .mx-pulse { animation: none; } }
 
@@ -829,9 +844,9 @@
   .cd-tile-art .card-icon { height: 38px !important; }
   .cd-tile-name { font-size: 10px; min-height: 24px; }
   .cd-tile-price { transform: scale(0.85); }
-  .mx-tray-strip { padding: 6px 6px 8px; gap: 5px; }
+  .mx-tray-strip { padding: 11px 6px 8px; gap: 5px; }
   .mx-tray { border-radius: 14px; }
-  .mx-hint { top: 0; padding: 6px 12px; font-size: 13px; border-radius: 10px; }
+  .mx-hint { padding: 6px 12px; font-size: 13px; border-radius: 10px; }
   .mx-tray-strip { min-height: 86px; }
   .mx-screen .bd-frame { box-shadow: 0 4px 0 var(--board-frame-depth1), 0 8px 0 var(--board-frame-depth2), inset 0 2px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 2px var(--board-frame-rim); border-radius: 14px; }
 }

@@ -32,7 +32,7 @@ export default {
   'card.barricade.name': 'Stein',
   'card.barricade.desc': 'Stellt einen Stein mit 2 HP auf ein freies Feld. Der Gegner kann ihn wie eine normale Figur zerschlagen.',
   'card.add_cell.name': 'Feld hinzufügen',
-  'card.add_cell.desc': 'Fügt ein neues Feld jenseits des Brettrands hinzu und erweitert das Spielfeld.',
+  'card.add_cell.desc': "Schließt ein Loch im Brett.",
   'card.freeze.name': 'Frostmine',
   'card.freeze.desc': 'Legt eine unsichtbare Mine auf ein freies Feld. Eine gegnerische Figur, die darauf tritt, steckt fest und setzt ihren nächsten Zug aus. Der Gegner weiß, dass irgendwo eine Mine liegt, aber nicht wo.',
   'card.smoke_screen.name': 'Rauchwand',

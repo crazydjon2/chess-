@@ -32,7 +32,7 @@ export default {
   'card.barricade.name': '岩',
   'card.barricade.desc': '空きマスにHP 2の岩を置く。相手は普通の駒と同じように砕ける。',
   'card.add_cell.name': 'マス追加',
-  'card.add_cell.desc': '盤の端の外側に新しいマスを1つ追加し、盤面を広げる。',
+  'card.add_cell.desc': "盤の穴を1つ埋める。",
   'card.freeze.name': '凍結地雷',
   'card.freeze.desc': '空きマスに見えない地雷を仕掛ける。踏んだ敵の駒は動けなくなり、次の手番を失う。相手は地雷があることは知っているが、場所は見えない。',
   'card.smoke_screen.name': '煙幕',
