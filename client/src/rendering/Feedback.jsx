@@ -10,7 +10,7 @@ const MAX = 2000
 
 // Free-text feedback → POST /api/feedback (server/feedback.js stores it and
 // emails it to the owner).
-function FeedbackModal({ onClose }) {
+export function FeedbackModal({ onClose }) {
   const [text, setText] = useState('')
   const [trap, setTrap] = useState('') // honeypot: invisible to people, bots fill it
   const [state, setState] = useState('idle') // idle | sending | sent | error

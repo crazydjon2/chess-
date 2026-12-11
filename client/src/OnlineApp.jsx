@@ -22,7 +22,8 @@ import { boardModeReducer, IDLE } from './game/boardMode'
 import { play } from './sound'
 import { track } from './analytics'
 import { flashTitle } from './tabAlert'
-import { DailyRulesModal, DailyScoreChip, DailyResult, DailyBadge, dailyOpponentName } from './rendering/daily/Daily'
+import { DailyRulesModal, DailyScoreChip, DailyResult, DailyBadge, dailyOpponentName, useDailyMe, attemptNo } from './rendering/daily/Daily'
+import { MAX_ATTEMPTS } from './rendering/daily/DailyBits'
 
 const other = color => (color === 'white' ? 'black' : 'white')
 
@@ -37,6 +38,14 @@ const other = color => (color === 'white' ? 'black' : 'white')
 // URL only says which room you're in. Landing on /room/:code (invite link,
 // reload) walks into that room — reclaiming your own seat if this browser
 // holds one (see net/seat.js), otherwise joining as a new player.
+// The daily result's title for a lost attempt: about me, not "Black resigns:
+// White wins" (it's me against the day's board).
+const DAILY_LOSS = { surrender: 'daily.lossSurrender', king_captured: 'daily.lossKing', elimination: 'daily.lossArmy', checkmate: 'daily.lossKing', timeout: 'daily.lossTime', no_moves: 'daily.lossNoMoves' }
+function dailyLossLine(result, myColor) {
+  if (result?.winner && result.winner !== myColor && DAILY_LOSS[result.type]) return t(DAILY_LOSS[result.type])
+  return resultLine(result)
+}
+
 export default function OnlineApp({ onExit }) {
   const navigate = useNavigate()
   // BrowserRouter hands out a new navigate on every location change — the
@@ -47,7 +56,16 @@ export default function OnlineApp({ onExit }) {
   const urlCode = useMatch('/room/:code')?.params.code?.toUpperCase() ?? null
   // Main menu's "Против ИИ" lands here with the bot dialog open.
   const location = useLocation()
-  const openBotOnEnter = !!location.state?.bot
+  const openBotOnEnter = location.state?.bot === true
+  // Home's "Партия" tab: where leaving goes back to, and a room to make or a
+  // bot game to start right away (create / bot carry their settings).
+  const exitToRef = useRef(location.state?.from ?? null)
+  const autoRef = useRef(
+    location.state?.create ? { create: location.state.create }
+      : location.state?.bot && typeof location.state.bot === 'object' ? { bot: location.state.bot }
+        : null,
+  )
+  const [autoStarting, setAutoStarting] = useState(!!autoRef.current)
   // Main menu's "Найти соперника" lands here and starts searching at once.
   const quickPendingRef = useRef(!!location.state?.quick)
   // True from that click until we're seated — the waiting screen shows right
@@ -97,6 +115,9 @@ export default function OnlineApp({ onExit }) {
   const [pendingPromotion, setPendingPromotion] = useState(null) // { from, to } awaiting a piece choice
   const [surrenderConfirm, setSurrenderConfirm] = useState(false)
   const [leaveConfirm, setLeaveConfirm] = useState(false) // browser "back" pressed mid-match
+  // Daily: my attempts today, for the header badge and the confirms.
+  const dailyMe = useDailyMe(match?.daily ?? null, `${match?.phase}:${room?.code}`)
+  const dailyLog = dailyMe?.board?.day === match?.daily?.id ? dailyMe?.board?.me?.log ?? '' : null
   const [nickname, setNickname] = useNickname()
   const [premove, setPremove] = useState(null) // { from, to } | null
   const premoveRef = useRef(null) // mirrors premove for the socket handler below (avoids a stale closure)
@@ -286,7 +307,7 @@ export default function OnlineApp({ onExit }) {
       seat(await request('quick_match', { name: nickname }))
     } catch (e) {
       flashError(e.message)
-      onExit()
+      onExit(exitToRef.current ?? '/')
     }
     setSearching(false)
     setBusy(false)
@@ -295,6 +316,21 @@ export default function OnlineApp({ onExit }) {
     if (!quickPendingRef.current || urlCode) return
     const socket = connectSocket()
     const go = () => { quickPendingRef.current = false; handleQuick() }
+    if (socket.connected) go()
+    else socket.once('connect', go)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const auto = autoRef.current
+    if (!auto || urlCode) return
+    autoRef.current = null
+    const socket = connectSocket()
+    const go = async () => {
+      if (auto.create) await handleCreate(auto.create, 'private')
+      else await handlePlayBot(auto.bot.level, auto.bot.color)
+      setAutoStarting(false)
+    }
     if (socket.connected) go()
     else socket.once('connect', go)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -393,6 +429,9 @@ export default function OnlineApp({ onExit }) {
     dailyIntroShownRef.current = room.code
     // only at the very start of an attempt — not when a reload lands mid-recruit
     if (Object.keys(match.draft?.placed?.[room.color] ?? {}).length > 0) return
+    // once a day: on the 2nd–5th attempt it's the same board, already read
+    const seenKey = `dailyBrief:${match.daily.id}`
+    try { if (localStorage.getItem(seenKey)) return; localStorage.setItem(seenKey, '1') } catch { /* private mode: show it */ }
     setDailyRulesOpen(true)
   }, [match?.daily, match?.phase, room?.code])
 
@@ -429,6 +468,8 @@ export default function OnlineApp({ onExit }) {
       resetRoomState()
       // someone's daily-challenge room: send them to today's challenge instead
       if (e.message === 'err.dailyRoom') { navigate('/daily', { replace: true }); return }
+      // typed a code on the home "Партия" tab: back there, the error under the code
+      if (exitToRef.current) { onExit(exitToRef.current, { joinError: e.message, code }); return }
       flashError(e.message)
       navigate('/online', { replace: true })
     } finally {
@@ -492,13 +533,15 @@ export default function OnlineApp({ onExit }) {
 
   function handleLeave() {
     leavingRef.current = true
-    const wasQuick = !!room?.quick || searching || !!match?.daily
+    const wasDaily = !!match?.daily
+    const wasQuick = !!room?.quick || searching
     getSocket().emit('leave_room')
     clearSeat()
     resetRoomState()
-    // A search was started from the main menu — that's where leaving it goes.
-    if (wasQuick) onExit()
-    else if (urlCode) navigate('/online') // already off /room/:code if we got here via browser back
+    // A game started from home goes back there: the daily to its tab, the
+    // rest to "Партия".
+    if (wasDaily) onExit('/')
+    else if (wasQuick || exitToRef.current || urlCode) onExit(exitToRef.current ?? '/play')
   }
 
   // Transient messages (server rejections, "opponent declined the draw", …)
@@ -515,6 +558,11 @@ export default function OnlineApp({ onExit }) {
     )
   }
 
+  // ── A room/bot game asked for from home: on its way ───────────────
+  if (autoStarting && !room) {
+    return <>{toast}<div className="dl-loading" role="status" /></>
+  }
+
   // ── Menu / waiting for the second seat — no match yet ─────────────
   if (phase !== 'match' || !room || !match) {
     return (
@@ -529,7 +577,7 @@ export default function OnlineApp({ onExit }) {
           onPlayBot={handlePlayBot}
           onLeave={handleLeave}
           onStart={() => getSocket().emit('start_match')}
-          onExit={onExit}
+          onExit={() => onExit(exitToRef.current ?? '/play')}
           nickname={nickname}
           onNicknameChange={handleNicknameChange}
           rooms={lobbyRooms}
@@ -554,12 +602,16 @@ export default function OnlineApp({ onExit }) {
   // board stays put); only a new round fades in as a fresh page.
   const gamePageKey = `game-${match.round}`
 
+  // Daily: leaving keeps a started attempt's room a while; recruit costs nothing.
+  const dailyAttempt = match.daily ? attemptNo(dailyLog, match.phase) : null
   const leaveModal = leaveConfirm && (
     <ConfirmModal
       icon={<IconExit />}
       tone="danger"
-      title={t('online.leaveTitle')}
-      message={t('online.leaveMsg')}
+      title={t(match.daily ? 'daily.leaveTitle' : 'online.leaveTitle')}
+      message={match.daily
+        ? (match.phase === 'draft' ? t('daily.leaveRecruit') : t('daily.leaveBattle', { n: dailyAttempt }))
+        : t('online.leaveMsg')}
       confirmLabel={t('common.exit')}
       cancelLabel={t('online.stay')}
       onConfirm={handleLeave}
@@ -637,7 +689,7 @@ export default function OnlineApp({ onExit }) {
             extraActions={dailyChip}
             roundsToWin={match.daily ? 0 : 2}
             nameOverrides={dailyNames}
-            badge={match.daily && <DailyBadge spec={match.daily} phase="recruit" onClick={() => setDailyRulesOpen(true)} />}
+            badge={match.daily && <DailyBadge spec={match.daily} phase="draft" log={dailyLog} onClick={() => setDailyRulesOpen(true)} />}
           />
         </PageTransition>
         {leaveModal}{oppLeftModal}{dailyRules}
@@ -738,7 +790,7 @@ export default function OnlineApp({ onExit }) {
           onReturnToLive={() => setHistoryIndex(null)}
           finished={matchOver}
           roundsToWin={match.daily ? 0 : 2}
-          badge={match.daily && <DailyBadge spec={match.daily} phase="battle" onClick={() => setDailyRulesOpen(true)} />}
+          badge={match.daily && <DailyBadge spec={match.daily} phase={match.phase} log={dailyLog} onClick={() => setDailyRulesOpen(true)} />}
           intro={battleIntro}
           onBack={matchOver ? handleLeave : () => setLeaveConfirm(true)}
           actions={matchOver ? <SettingsButton /> : battleActions}
@@ -790,6 +842,7 @@ export default function OnlineApp({ onExit }) {
               icon={<IconFlag />}
               tone="danger"
               title={t('online.surrenderTitle')}
+              message={match.daily ? t(dailyAttempt >= MAX_ATTEMPTS ? 'daily.surrenderLast' : 'daily.surrenderMsg', { n: dailyAttempt }) : undefined}
               cancelLabel={t('online.playOn')}
               confirmLabel={t('online.surrender')}
               onConfirm={() => { getSocket().emit('surrender'); setSurrenderConfirm(false) }}
@@ -802,6 +855,7 @@ export default function OnlineApp({ onExit }) {
               key={room.code + ':' + (match.daily.id) + ':' + (gameState.moveHistory?.length ?? 0) + ':' + (match.lastRoundResult?.type ?? '')}
               spec={match.daily}
               result={match.dailyResult}
+              reason={dailyLossLine(match.lastRoundResult, myColor)}
               onAgain={() => getSocket().emit('rematch')}
               onMenu={handleLeave}
             />

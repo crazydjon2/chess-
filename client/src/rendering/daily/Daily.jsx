@@ -1,19 +1,22 @@
-// Daily challenge UI, on the regular HUD palette: the trophy mark, the
-// briefing (enemy on a mini board + the day's conditions as shop-style
-// rows), the header badge, the live score chip and the result screen with
-// leaderboard + streak week.
+// Daily challenge UI, on the regular HUD palette: the trophy mark, the day's
+// card (enemy on a mini board + the day's conditions), the rules sheet, the
+// in-game header badge with the attempt squares, the live score chip and the
+// result sheet after each attempt.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { t, tn, tParts, getLang } from '../../i18n'
+import { t, tn, getLang } from '../../i18n'
 import Overlay from '../ui/Overlay'
-import { IconClose, IconTrophy, IconBack, IconForward } from '../ui/Icons'
+import { IconClose, IconTrophy } from '../ui/Icons'
 import { Piece, CardIcon } from '../../skins/Piece'
 import { CARD_DEFS } from '../../game/cards'
 import { boardName } from '../../game/boardPatterns'
-import { playerMoves, dailyPoints, takenValue, dailyPlayer, dailyEnemy, DAILY_EPOCH } from '../../game/daily'
-import { fetchDaily, countdownParts } from './dailyApi'
-import { track } from '../../analytics'
+import { playerMoves, dailyPoints, takenValue, dailyPlayer, dailyEnemy, SPEED_PAR } from '../../game/daily'
+import { fetchDaily } from './dailyApi'
+import { Attempts, ScoreFacts, ShareButton, IconStopwatch, IconCoin, IconSword, MAX_ATTEMPTS } from './DailyBits'
+import { scoreParts } from './dailyApi'
 import './Daily.css'
+
+export { DAILY_URL } from './DailyBits'
 
 const cardName = id => CARD_DEFS[id]?.name ?? id
 const cardList = ids => ids.map(cardName).join(', ')
@@ -32,15 +35,15 @@ export function dailyOpponentName() {
   return t('common.opponent')
 }
 
-function dayLabel(key) {
-  return new Intl.DateTimeFormat(getLang(), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(key + 'T12:00:00Z'))
+export function dayLabel(key, short = false) {
+  return new Intl.DateTimeFormat(getLang(), { day: 'numeric', month: short ? 'short' : 'long', timeZone: 'UTC' }).format(new Date(key + 'T12:00:00Z'))
 }
 
 // Icon + text for one modifier (generate.js MODS).
-function modView(mod, spec) {
+export function modView(mod, spec, iconSize = 30) {
   const me = dailyPlayer(spec), foe = dailyEnemy(spec)
-  const P = (type, color = me) => <Piece type={type} color={color} size={30} center thin />
-  const C = (id) => <CardIcon id={id} size={40} radius={10} iconScale={0.62} />
+  const P = (type, color = me) => <Piece type={type} color={color} size={iconSize} center thin />
+  const C = (id) => <CardIcon id={id} size={Math.round(iconSize * 1.33)} radius={Math.round(iconSize / 3)} iconScale={0.62} />
   const G = (s) => <span className="dl-glyph">{s}</span>
   switch (mod.id) {
     case 'stones':      return [P('barricade', 'neutral'), t('daily.mod.stones', { n: mod.n })]
@@ -77,23 +80,9 @@ function modView(mod, spec) {
 }
 
 // "Скидка: Конь за 5" → title "Скидка", detail "Конь за 5".
-function splitMod(text) {
+export function splitMod(text) {
   const m = /^([^:：]{1,24})[:：]\s*(.+)$/.exec(text)
   return m ? [m[1], m[2]] : [text, null]
-}
-
-// One condition, styled like a card row in the shop.
-function Row({ icon, title, detail, value }) {
-  return (
-    <div className="dl-row">
-      <span className="dl-row-ic">{icon}</span>
-      <span className="dl-row-text">
-        <b>{title}</b>
-        {detail && <span>{detail}</span>}
-      </span>
-      {value != null && <span className="dl-row-val">{value}</span>}
-    </div>
-  )
 }
 
 // The day's board in miniature: blocked cells, stones, the enemy army
@@ -106,7 +95,7 @@ export function MiniBoard({ spec, cell = 30 }) {
   const stones = new Set(spec.neutral ?? [])
   const pieces = spec.enemy.placed
   return (
-    <div className="dl-mini" style={{ gridTemplateColumns: `repeat(${cols}, ${cell}px)`, gridAutoRows: `${cell}px` }} aria-hidden="true">
+    <div className="dl-mini" style={{ gridTemplateColumns: `repeat(${cols}, ${cell}px)`, gridAutoRows: `${cell}px` }} role="img" aria-label={t('daily.boardAria')}>
       {Array.from({ length: rows }, (_, i) => (black ? i + 1 : rows - i)).map(rank =>
         Array.from({ length: cols }, (_, i) => (black ? cols - 1 - i : i)).map(c => {
           const sq = String.fromCharCode(97 + c) + rank
@@ -124,9 +113,9 @@ export function MiniBoard({ spec, cell = 30 }) {
   )
 }
 
-// "?" with a floating hint, like the card descriptions: hover on desktop,
-// tap on touch; a tap anywhere else closes it.
-function HelpTip({ title, lines }) {
+// A floating hint, like the card descriptions: hover on desktop, tap on
+// touch; a tap anywhere else closes it.
+export function HelpTip({ title, children, label = '?' }) {
   const btn = useRef(null)
   const tip = useRef(null)
   const [open, setOpen] = useState(false)
@@ -140,7 +129,7 @@ function HelpTip({ title, lines }) {
       const w = tip.current?.offsetWidth ?? 280
       const h = tip.current?.offsetHeight ?? 0
       if (!r) return
-      const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))
+      const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w + 40))
       const below = r.bottom + 10 + h < window.innerHeight - 8
       setPos({ left, top: below ? r.bottom + 10 : r.top - h - 10 })
     }
@@ -168,11 +157,11 @@ function HelpTip({ title, lines }) {
         aria-expanded={open}
         aria-label={title}
         data-testid="daily-help"
-      >?</button>
+      >{label}</button>
       {open && createPortal(
         <div ref={tip} className="dl-tip" role="tooltip" style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden', left: 0, top: 0 }}>
           <span className="dl-tip-title">{title}</span>
-          {lines.map((l, i) => <span key={i} className="dl-tip-line">{l}</span>)}
+          {children}
         </div>,
         document.body,
       )}
@@ -180,89 +169,152 @@ function HelpTip({ title, lines }) {
   )
 }
 
-export function DailyRulesModal({ spec, onClose, startLabel }) {
-  const [tab, setTab] = useState('rules')
-  const [data, setData] = useState(null)
-  useEffect(() => {
-    if (tab !== 'rating') return
-    let alive = true
-    fetchDaily(spec.id).then(d => { if (alive) setData(d) }).catch(() => {})
-    return () => { alive = false }
-  }, [tab, spec.id])
+// How a win is scored: one line per source, then the fine print.
+export function ScoreRules({ spec }) {
+  return (
+    <div className="dl-srules">
+      <span><span className="dl-tok"><IconCoin size={22} /></span>{t('daily.ruleLeft')}</span>
+      {spec.capturePoints && <span><span className="dl-tok"><IconSword size={22} /></span>{t('daily.ruleTaken')}</span>}
+      <span><span className="dl-tok"><IconStopwatch size={22} /></span>{t('daily.ruleSpeed', { n: SPEED_PAR, mult: spec.speedMult ?? 1 })}</span>
+      <small>{t('daily.ruleFine', { n: MAX_ATTEMPTS })}</small>
+    </div>
+  )
+}
+
+// "(coin) остаток + (queen) взятые + (bolt) скорость", each icon on a round token
+export function ScoreFormula({ spec, labels = true }) {
+  return (
+    <span className={`dl-formula${labels ? '' : ' bare'}`}>
+      <span><span className="dl-tok"><IconCoin size={20} /></span>{labels && t('daily.partLeft')}</span>
+      {spec.capturePoints && <><i>+</i><span><span className="dl-tok"><IconSword size={20} /></span>{labels && t('daily.partTaken')}</span></>}
+      <i>+</i><span><span className="dl-tok"><IconStopwatch size={20} /></span>{labels && t('daily.partSpeed')}</span>
+    </span>
+  )
+}
+
+// The day's conditions. `full`: budget + side tiles, then the day's mods
+// as rows with a detail line. `compact` (phone card): one short line each.
+export function DayConditions({ spec, compact = false }) {
+  const black = dailyPlayer(spec) === 'black'
+  const mods = spec.mods.map((m, i) => {
+    const [icon, text] = modView(m, spec, compact ? 20 : 28)
+    const [title, detail] = splitMod(text)
+    return { key: i, icon, title, detail }
+  })
+  if (compact) {
+    return (
+      <ul className="dl-cc">
+        <li><span className="dl-cc-ic"><IconCoin size={26} /></span><b className="dl-cc-budget">{spec.budget}</b><span className="dl-cc-cap">{t('daily.budgetShort')}</span></li>
+        {black && <li><span className="dl-cc-ic"><Piece type="king" color="black" size={20} center thin /></span><span>{t('daily.youBlackShort')}</span></li>}
+        {mods.map(m => <li key={m.key}><span className="dl-cc-ic">{m.icon}</span><span>{m.title}</span></li>)}
+      </ul>
+    )
+  }
+  return (
+    <div className="dl-conds">
+      <div className="dl-tiles">
+        <div className="dl-tile">
+          <IconCoin size={36} />
+          <span><small>{t('daily.budget')}</small><b>{spec.budget}</b></span>
+        </div>
+        <div className="dl-tile">
+          <span className="dl-tile-ic"><Piece type="king" color={black ? 'black' : 'white'} size={28} center thin /></span>
+          <span><b className="sm">{t(black ? 'daily.youBlack' : 'daily.youWhite')}</b><small>{t(black ? 'daily.youBlackHint' : 'daily.youWhiteHint')}</small></span>
+        </div>
+      </div>
+      {mods.length > 0 && <div className="dl-cap">{t('daily.modsTitle', { n: mods.length })}</div>}
+      {mods.map(m => (
+        <div key={m.key} className="dl-cond">
+          <span className="dl-cond-ic">{m.icon}</span>
+          <span className="dl-cond-text"><b>{m.title}</b>{m.detail && <span>{m.detail}</span>}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// "Испытание #11 / 10 декабря · Коридор 8×8"
+export function DayHead({ spec, short = false, right }) {
+  return (
+    <header className="dl-dhead">
+      <DailyMark size={short ? 40 : 48} />
+      <div className="dl-dhead-text">
+        <h2>{t('daily.titleShort')} <span className="dl-num">#{spec.number}</span></h2>
+        <span>{dayLabel(spec.id, short)} · {boardName(spec.board)} {spec.board.cols}×{spec.board.rows}{short ? '' : ` · ${t('daily.oneBoard')}`}</span>
+      </div>
+      {right}
+    </header>
+  )
+}
+
+function useEscape(onClose) {
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+}
+
+// The day's rules: board, conditions, how it's scored. In a game it opens on
+// entry ("Начать"); on the home screen it's the phone's "Подробно" sheet.
+export function DailyRulesModal({ spec, onClose, startLabel, board = true }) {
+  useEscape(onClose)
   const narrow = typeof window !== 'undefined' && window.innerWidth < 600
-  const cell = Math.floor((narrow ? Math.min(window.innerWidth - 96, 200) : 288) / Math.max(spec.board.cols, spec.board.rows))
+  const cell = Math.floor((narrow ? Math.min(window.innerWidth - 60, 300) : 260) / Math.max(spec.board.cols, spec.board.rows))
   return (
     <Overlay onClose={onClose}>
       <div className="ui-modal dl-brief" role="dialog" aria-label={t('daily.title')} onClick={e => e.stopPropagation()} data-testid="daily-rules">
         <button className="ui-btn icon dl-x" onClick={onClose} aria-label={t('common.close')}><IconClose /></button>
-        <header className="dl-head">
-          <DailyMark size={narrow ? 44 : 52} />
-          <div className="dl-head-text">
-            <h2 className="dl-title">{t('daily.title')} <span className="dl-num">#{spec.number}</span></h2>
-            <span className="dl-sub">{dayLabel(spec.id)} · {boardName(spec.board)} {spec.board.cols}×{spec.board.rows}</span>
-          </div>
-        </header>
-
-        <div className="dl-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === 'rules'} className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')}>{t('daily.rules')}</button>
-          <button role="tab" aria-selected={tab === 'rating'} className={tab === 'rating' ? 'on' : ''} onClick={() => { if (tab !== 'rating') track('daily_rating_tab'); setTab('rating') }} data-testid="daily-tab-rating">{t('daily.rating')}</button>
-        </div>
-
-        {/* both tabs share one box sized by the rules, so switching never
-            resizes (and re-centers) the card; the rating scrolls inside it */}
-        <div className="dl-tabbox">
-        {tab === 'rating' && <div className="dl-rating-tab"><Standing data={data} /></div>}
-        <div className="dl-brief-body" aria-hidden={tab === 'rating'} style={tab === 'rating' ? { visibility: 'hidden' } : undefined}>
-          <figure className="dl-board">
-            <MiniBoard spec={spec} cell={cell} />
-            <figcaption><i className="dl-swatch" />{t('daily.yourZone')}</figcaption>
-          </figure>
-          <div className="dl-rows">
-            <Row
-              icon={<span className="dl-goal-ic"><IconTrophy size={30} /></span>}
-              title={t('daily.goalTitle')}
-              detail={t(spec.capturePoints ? 'daily.goalDetailTake' : 'daily.goalDetail')}
-              value={<HelpTip title={t('daily.howScored')} lines={[t('daily.helpPoints'), ...(spec.capturePoints ? [t('daily.helpTaken')] : []), t('daily.helpMoves'), t('daily.helpRank'), t('daily.helpTries')]} />}
-            />
-            {spec.capturePoints && (
-              <div className="dl-take">
-                <Row icon={<Piece type="queen" color={dailyEnemy(spec)} size={30} center thin />} title={t('daily.takeTitle')} detail={t('daily.takeDetail')} value={<span className="dl-take-plus">+</span>} />
-              </div>
-            )}
-            {dailyPlayer(spec) === 'black' && (() => {
-              const [title, detail] = splitMod(t('daily.playBlack'))
-              return <Row icon={<Piece type="king" color="black" size={30} center thin />} title={title} detail={detail} />
-            })()}
-            <Row icon={<span className="ui-coin lg" />} title={t('daily.budget')} detail={t('daily.budgetHint')} value={spec.budget} />
-            {spec.mods.map((m, i) => {
-              const [icon, text] = modView(m, spec)
-              const [title, detail] = splitMod(text)
-              return <Row key={i} icon={icon} title={title} detail={detail} />
-            })}
+        <DayHead spec={spec} short={narrow} />
+        <div className="dl-brief-body ui-scroll">
+          {(board === 'always' || (board && !narrow)) && <figure className="dl-board"><MiniBoard spec={spec} cell={cell} /></figure>}
+          <div className="dl-brief-side">
+            <DayConditions spec={spec} />
+            <div className="dl-cap">{t('daily.howScored')}</div>
+            <ScoreRules spec={spec} />
           </div>
         </div>
-        </div>
-
-        <button className="ui-btn primary big" onClick={onClose} data-testid="daily-start">{startLabel ?? t('daily.start')}</button>
+        {startLabel !== null && <button className="ui-btn primary big" onClick={onClose} data-testid="daily-start">{startLabel ?? t('daily.start')}</button>}
       </div>
     </Overlay>
   )
 }
 
-// Header badge replacing the "Набор › Бой" pill in a daily game — a tap
-// opens the day's rules card.
-export function DailyBadge({ spec, phase, onClick }) {
+// My attempts today ('w'/'x'/'n' per attempt), refetched whenever `when`
+// changes (the match's phase) — for the badge and the result sheet.
+export function useDailyMe(spec, when) {
+  const [data, setData] = useState(null)
+  useEffect(() => {
+    if (!spec) return
+    let alive = true
+    fetchDaily(spec.id).then(d => { if (alive) setData(d) }).catch(() => {})
+    return () => { alive = false }
+  }, [spec?.id, when])
+  return data
+}
+
+// Which attempt this is: the one being played, or the next one in recruit.
+export function attemptNo(log, phase) {
+  const l = log ?? ''
+  if (phase === 'draft') return Math.min(MAX_ATTEMPTS, (l.endsWith('n') ? l.length : l.length + 1))
+  return Math.max(1, l.length)
+}
+
+// Header badge replacing the "Набор › Бой" pill in a daily game: the day,
+// the phase, which attempt, the attempt squares — a tap opens the rules.
+export function DailyBadge({ spec, phase, log, onClick }) {
+  const l = log ?? ''
+  // in recruit the coming attempt shows as "being played" already
+  const shown = phase === 'draft' && !l.endsWith('n') ? l + 'n' : l
   return (
     <button type="button" className="dl-badge" onClick={onClick} title={t('daily.rules')} data-testid="daily-badge">
       <DailyMark size={32} />
       <span className="dl-badge-text">
-        <b>{t('daily.title')} #{spec.number}</b>
-        <span>{t(phase === 'recruit' ? 'phase.recruit' : 'phase.battle')}</span>
+        <b><span className="dl-badge-full">{t('daily.title')} </span>#{spec.number}</b>
+        <span className="dl-badge-sub">
+          <span className="dl-badge-phase">{t(phase === 'draft' ? 'phase.recruit' : 'phase.battle')} · {t('daily.attemptOf', { n: attemptNo(log, phase), max: MAX_ATTEMPTS })}</span>
+          {log != null && <Attempts log={shown} size="xs" />}
+        </span>
       </span>
     </button>
   )
@@ -299,300 +351,82 @@ export function DailyScoreChip({ spec, draft, gameState, onClick }) {
   )
 }
 
-// The win's points, big; what they came from, small; where I stand today
-// (result screen).
-function Breakdown({ spent, moves, taken, enemy, score, badge, place }) {
-  return (
-    <div className="dl-breakdown" data-testid="daily-score">
-      {badge && <span className="dl-newbest">{badge}</span>}
-      <span className="dl-bd-total"><b>{score}</b>{t('daily.capPoints')}</span>
-      <span className="dl-bd-facts">
-        <span><span className="ui-coin sm" />{t('daily.factSpent', { n: spent })}</span>
-        {taken != null && <span className="dl-bd-taken"><Piece type="queen" color={enemy} size={16} thin />{t('daily.factTaken', { n: taken })}</span>}
-        <span><Piece type="pawn" color="white" size={16} thin />{tn('daily.factMoves', moves)}</span>
-      </span>
-      {place}
-    </div>
-  )
-}
-
-// "Лучший: 40 · Место 3 из 22" — today's best when this attempt isn't it.
-function BestLine({ me, finishers }) {
-  if (me?.best == null) return null
-  return (
-    <span className="dl-bestline">
-      {t('daily.yourBest', { score: me.best })}
-      <span className="dl-me-rank">{t('daily.rank', { rank: me.rank, n: finishers })}</span>
-    </span>
-  )
-}
-
-// The streak's flame, drawn like the menu icons (dark outline, two-tone
-// fill); grey when there's no streak.
-function Flame({ size = 40, on }) {
-  return (
-    <svg className={`dl-flame${on ? ' on' : ''}`} width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M24 3.5 C27 11 37.5 16 37.5 29 A13.5 13.5 0 0 1 10.5 29 C10.5 21.5 14.5 17 17.5 12.5 C18.5 17.5 20.5 20 23 20.5 C22.5 14 22 9 24 3.5 Z" className="fl-out" stroke="#16141F" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M24 23 C26.5 27.5 31 29.5 31 34.5 A7 7 0 0 1 17 34.5 C17 30 21.5 28 24 23 Z" className="fl-in" />
-    </svg>
-  )
-}
-
-// The last 7 days up to today as a track of date tiles: won days gold and
-// chained together, today outlined. With onPick, a tile opens that day's
-// results; `selected` marks the one shown.
-export function StreakWeek({ week, streak, today, onPick, selected }) {
-  const base = Date.parse((today ?? new Date().toISOString().slice(0, 10)) + 'T12:00:00Z')
-  return (
-    <div className={`dl-week${streak > 0 ? ' hot' : ''}`} data-testid="daily-streak">
-      <div className="dl-week-head">
-        <Flame size={streak > 0 ? 40 : 32} on={streak > 0} />
-        <span className="dl-week-title">{streak > 0 ? tn('daily.streak', streak) : t('daily.noStreak')}</span>
-      </div>
-      <div className="dl-week-days">
-        {week.map((on, i) => {
-          const date = new Date(base - (6 - i) * 86400000)
-          const key = date.toISOString().slice(0, 10)
-          const pickable = onPick && key >= DAILY_EPOCH
-          const link = on && week[i + 1]
-          const cls = `dl-wd${on ? ' on' : ''}${link ? ' link' : ''}${i === 6 ? ' today' : ''}${selected === key ? ' sel' : ''}`
-          const inner = <span className="dl-wd-num">{date.getUTCDate()}</span>
-          return pickable
-            ? <button key={i} type="button" className={cls} onClick={() => onPick(key)} aria-label={dayLabel(key)} aria-pressed={selected === key}>{inner}</button>
-            : <span key={i} className={cls} title={dayLabel(key)}>{inner}</span>
-        })}
-      </div>
-    </div>
-  )
-}
-
 export function useCountdown(ms) {
   const [left, setLeft] = useState(ms)
   useEffect(() => {
     if (ms == null) return
     const t0 = Date.now()
     setLeft(ms)
-    const id = setInterval(() => setLeft(ms - (Date.now() - t0)), 30000)
+    const id = setInterval(() => setLeft(ms - (Date.now() - t0)), 1000)
     return () => clearInterval(id)
   }, [ms])
   return ms == null ? null : left
 }
 
-async function shareText(text) {
-  const touch = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
-  if (touch && navigator.share) {
-    try { await navigator.share({ text }); return 'shared' } catch (e) { if (e?.name === 'AbortError') return null }
-  }
-  try { await navigator.clipboard.writeText(text); return 'copied' } catch { return null }
-}
+// The CTA's second line: attempts left.
+export const leftLine = n => tn('daily.attemptsLeft', n)
 
-// The share line for day #number: my best if I have one, else an invite.
-// The day number goes into the link so every day is a new URL for
-// messengers — they cache link previews per URL.
-async function shareDaily(number, me) {
-  const line = me?.best != null
-    ? t('daily.shareText', { n: number, score: me.best, spent: me.spent, moves: me.moves })
-    : t('daily.shareInvite', { n: number })
-  track('daily_share')
-  return shareText(`${line}\n${DAILY_URL}?d=${number}&utm_source=daily_share`)
-}
-
-function ShareButton({ number, me, where, className = 'ui-btn' }) {
-  const [copied, setCopied] = useState(false)
-  async function onClick() {
-    if (await shareDaily(number, me) === 'copied') setCopied(true)
-  }
-  return <button className={className} onClick={onClick} data-testid={`daily-share-${where}`}>{copied ? t('daily.copied') : t('daily.share')}</button>
-}
-
-// Today's leaderboard: top 10, plus my own row underneath when I'm lower.
-// Ranks 1–3 get medal colors; names ellipsize, numbers keep their width.
-export function DailyTable({ board }) {
-  const { top, me, finishers } = board
-  const past = board.today && board.day < board.today
-  const mineBelow = me?.rank != null && me.rank > top.length
-  return (
-    <section className="dl-top" data-testid="daily-table">
-      <div className="dl-top-head">
-        <span className="dl-top-title">{t(past ? 'daily.topDay' : 'daily.top')}</span>
-        {finishers > 0 && <span className="dl-top-count">{tn('daily.finishers', finishers)}</span>}
-      </div>
-      {top.length === 0
-        ? <div className="dl-top-empty">{t('daily.noneYet')}</div>
-        : (
-          <ol className="dl-top-list">
-            {top.map(r => <TableRow key={r.rank} rank={r.rank} name={r.name || t('daily.anon')} score={r.score} me={r.me} />)}
-            {mineBelow && <li className="dl-top-gap" aria-hidden="true">···</li>}
-            {mineBelow && <TableRow rank={me.rank} name={t('common.you')} score={me.best} me />}
-          </ol>
-        )}
-    </section>
-  )
-}
-
-function TableRow({ rank, name, score, me }) {
-  return (
-    <li className={`dl-tr${me ? ' me' : ''}${rank <= 3 ? ' m' + rank : ''}`}>
-      <span className="dl-tr-rank">{rank}</span>
-      <span className="dl-tr-name">{name}</span>
-      <b className="dl-tr-score">{score}</b>
-    </li>
-  )
-}
-
-// Standing on a day without playing: my best and place, streak week,
-// the leaderboard (menu tile's podium button, the rules card's tab).
-function Standing({ data, onPick }) {
-  const b = data?.board
-  if (!b) return <div className="dl-standing-load">…</div>
-  const me = b.me
-  const isToday = !b.today || b.day === b.today
-  return (
-    <>
-      <div className="dl-me">
-        {me?.best != null ? (
-          <>
-            <span className="dl-me-score"><b>{me.best}</b>{t('daily.capPoints')}</span>
-            <span className="dl-me-side">
-              <span className="dl-me-rank">{t('daily.rank', { rank: me.rank, n: b.finishers })}</span>
-              <ShareButton number={b.number} me={me} where="standing" className="ui-btn dl-me-share" />
-            </span>
-          </>
-        ) : (
-          <span className="dl-me-none">{t(me?.attempts ? 'daily.notCleared' : isToday ? 'daily.notPlayed' : 'daily.notPlayedDay')}</span>
-        )}
-      </div>
-      <StreakWeek week={b.week} streak={b.streak} today={b.today ?? b.day} onPick={onPick} selected={onPick ? b.day : null} />
-      <DailyTable board={b} />
-    </>
-  )
-}
-
-const shiftDay = (key, d) => new Date(Date.parse(key + 'T12:00:00Z') + d * 86400000).toISOString().slice(0, 10)
-
-// The leaderboard on its own (menu): today by default, ‹ › through past days.
-export function DailyBoardModal({ onClose, onPlay }) {
-  const [day, setDay] = useState(null) // null = today
-  const [data, setData] = useState(null)
-  useEffect(() => {
-    let alive = true
-    fetchDaily(day ?? undefined).then(d => { if (alive) setData(d) }).catch(() => {})
-    return () => { alive = false }
-  }, [day])
-  useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-  const b = data?.board
-  const today = b?.today
-  const shown = b?.day
-  const isToday = !shown || shown === today
-  const left = useCountdown(isToday ? data?.nextInMs ?? null : null)
-  const go = key => {
-    const past = today && key < today
-    if (past && key !== day) track('daily_past_day')
-    setDay(past ? key : null)
-  }
-  return (
-    <Overlay onClose={onClose}>
-      <div className="ui-modal dl-result dl-board-modal" role="dialog" aria-label={t('daily.rating')} onClick={e => e.stopPropagation()} data-testid="daily-board">
-        <button className="ui-btn icon dl-x" onClick={onClose} aria-label={t('common.close')}><IconClose /></button>
-        <header className="dl-head">
-          <DailyMark size={48} />
-          <div className="dl-head-text">
-            <span className="dl-sub">{t('daily.title')}</span>
-            <h2 className="dl-result-title">{t('daily.rating')}</h2>
-          </div>
-        </header>
-        {shown && (
-          <div className="dl-daynav">
-            <button className="ui-btn icon" onClick={() => go(shiftDay(shown, -1))} disabled={shown <= DAILY_EPOCH} aria-label={t('daily.prevDay')} data-testid="daily-prev"><IconBack size={20} /></button>
-            <span className="dl-daynav-label">
-              <b>#{b.number}</b>
-              <span>{isToday ? t('daily.today') : dayLabel(shown)}</span>
-            </span>
-            <button className="ui-btn icon" onClick={() => go(shiftDay(shown, 1))} disabled={isToday} aria-label={t('daily.nextDay')} data-testid="daily-next"><IconForward size={20} /></button>
-          </div>
-        )}
-        <div className="dl-scroll">
-          <Standing data={data} onPick={go} />
-        </div>
-        <div className="dl-foot">
-          <button className="ui-btn primary big" onClick={onPlay} data-testid="daily-board-play">{isToday ? t('daily.play') : t('daily.playToday')}</button>
-          {left != null && (
-            <div className="dl-next">{tParts('daily.next', { time: <b key="t">{t('daily.hm', countdownParts(left))}</b> })}</div>
-          )}
-        </div>
-      </div>
-    </Overlay>
-  )
-}
-
-// The address that always opens today's challenge (App.jsx route /daily).
-export const DAILY_URL = 'https://mischess.com/daily'
-
-// Match-over screen of a daily game: the score breakdown, my best and
-// place, today's top, the streak week, countdown to the next day.
-export function DailyResult({ spec, result, onAgain, onMenu }) {
-  const [data, setData] = useState(null)
-  useEffect(() => {
-    let alive = true
-    fetchDaily(spec.id).then(d => { if (alive) setData(d) }).catch(() => {})
-    return () => { alive = false }
-  }, [spec.id])
-  const left = useCountdown(data?.nextInMs ?? null)
+// After each attempt: won (points by source, new record?) or lost (how), the
+// day's attempt squares and my standing, then the next step — another
+// attempt, or the day's summary when they're used up.
+export function DailyResult({ spec, result, reason, onAgain, onMenu }) {
+  const data = useDailyMe(spec, `${result.won}:${result.score}:${result.moves}:${result.spent}`)
   const b = data?.board
   const me = b?.me
+  const log = me?.log ?? ''
+  const left = MAX_ATTEMPTS - log.length
   const won = result.won
   const isBest = won && me?.best === result.score
+  const record = isBest && (me?.wins ?? 1) > 1
+  const last = b && left <= 0
+  const parts = won ? scoreParts(spec, result) : null
+  const place = me?.rank ? t('daily.placeOf', { rank: me.rank, n: b.finishers }) : null
+  const share = b && { number: spec.number, log, best: me?.best, rank: me?.rank, finishers: b.finishers }
+
+  let right = null
+  if (b) {
+    if (last && me?.best != null) right = <><b>{t('daily.finalScore', { score: me.best })}</b><span>{place}</span></>
+    else if (won && isBest) right = <><b>{place}</b><span>{t('daily.ofFinishers', { n: b.finishers })}</span></>
+    else if (me?.best != null) right = <><b>{t('daily.recordIs', { score: me.best })}</b><span>{place}</span></>
+    else right = <span>{t('daily.notClearedYet')}</span>
+  }
 
   return (
-    <Overlay sheet={false}>
+    <Overlay sheet>
       <div className="ui-modal dl-result" role="dialog" aria-label={t('daily.title')} data-testid="daily-result">
-        <header className="dl-head">
-          <DailyMark size={48} />
-          <div className="dl-head-text">
-            <span className="dl-sub">{t('daily.title')} #{spec.number}</span>
-            <h2 className={`dl-result-title ${won ? 'win' : 'loss'}`}>{t(won ? 'daily.won' : 'daily.lost')}</h2>
+        <div className="dl-tags">
+          <span className={`dl-tag ${won ? 'win' : 'loss'}`}>{t(won ? 'daily.tagWin' : 'daily.tagLoss')}</span>
+          {record && <span className="dl-tag best">{t('daily.newBest')}</span>}
+          {last && <span className="dl-tag done">{t('daily.tagDone')}</span>}
+        </div>
+        {won ? (
+          <div className="dl-big" data-testid="daily-score">
+            <b>{result.score}</b><span>{t('daily.capPoints')}</span>
           </div>
-        </header>
-
-        <div className="dl-scroll">
-          {won ? (
-            <Breakdown
-              spent={result.spent}
-              taken={spec.capturePoints ? result.taken ?? 0 : null}
-              enemy={dailyEnemy(spec)}
-              moves={result.moves}
-              score={result.score}
-              badge={isBest && me.attempts > 1 ? t('daily.newBest') : null}
-              place={b && (isBest
-                ? <span className="dl-me-rank">{t('daily.rank', { rank: me.rank, n: b.finishers })}</span>
-                : <BestLine me={me} finishers={b.finishers} />)}
-            />
-          ) : (
-            <div className="dl-lost">
-              <span>{t('daily.lostHint')}</span>
-              {b && <BestLine me={me} finishers={b.finishers} />}
+        ) : (
+          <h2 className="dl-result-title">{reason || t('daily.lost')}</h2>
+        )}
+        {parts && <ScoreFacts parts={parts} enemy={dailyEnemy(spec)} showTaken={!!spec.capturePoints} size={16} className="dl-result-facts" />}
+        <div className="dl-attline">
+          <Attempts log={log} size="lg" live={false} />
+          <span className="dl-attline-r">{right}</span>
+        </div>
+        {!b ? (
+          <div className="dl-result-wait">…</div>
+        ) : last ? (
+          <button className="ui-btn primary big dl-cta" onClick={onMenu} data-testid="daily-summary">{t('daily.daySummary')}</button>
+        ) : (
+          <>
+            <button className="ui-btn primary big dl-cta" onClick={onAgain} data-testid="daily-again">
+              <span>{t(me?.best != null ? 'daily.improve' : 'daily.oneMore')}</span>
+              <small>{leftLine(left)}</small>
+            </button>
+            <div className="dl-actions">
+              <ShareButton info={share} where="result" />
+              <button className="ui-btn" onClick={onMenu} data-testid="daily-menu">{t('daily.toHome')}</button>
             </div>
-          )}
-
-          {b && b.streak > 0 && <StreakWeek week={b.week} streak={b.streak} today={b.today ?? b.day} />}
-
-          {b && <DailyTable board={b} />}
-        </div>
-
-        <div className="dl-foot">
-          <div className="dl-actions">
-            <button className="ui-btn" onClick={onMenu}>{t('online.toMenu')}</button>
-            <ShareButton number={spec.number} me={me} where="result" />
-            <button className="ui-btn primary" onClick={onAgain} data-testid="daily-again">{t('daily.again')}</button>
-          </div>
-          {left != null && (
-            <div className="dl-next">{tParts('daily.next', { time: <b key="t">{t('daily.hm', countdownParts(left))}</b> })}</div>
-          )}
-        </div>
+          </>
+        )}
       </div>
     </Overlay>
   )

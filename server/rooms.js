@@ -175,7 +175,11 @@ function anyHumanSeated(room) {
 function deleteRoom(room) {
   // A round still being fought when everyone's gone never reaches
   // applyRoundResult — log it as abandoned so rage-quits show up in stats.
-  if (room.match?.phase === 'battle' && room.match.gameState) roundHook?.(room, room.match, { type: 'abandoned' })
+  if (room.match?.phase === 'battle' && room.match.gameState) {
+    roundHook?.(room, room.match, { type: 'abandoned' })
+    // a daily attempt walked away from for good is a lost attempt
+    if (room.daily) try { dailyHooks?.abandon?.(room) } catch (e) { console.error('[daily]', e) }
+  }
   clearTurnTimer(room)
   clearAbandonCheck(room)
   if (room.bot?.timer) clearTimeout(room.bot.timer)
@@ -216,6 +220,23 @@ export function setDailyHook(fn) { dailyHook = fn }
 // midnight plays the new day instead of replaying yesterday's.
 let dailyToday = null
 export function setDailySource(fn) { dailyToday = fn }
+// Daily attempts (see server/daily/service.js): start(room) when a battle
+// begins — false if the day's attempts are used up; canStart(room) before a
+// new recruit; abandon(room) when an unfinished battle's room goes away.
+let dailyHooks = null
+export function setDailyHooks(hooks) { dailyHooks = hooks }
+
+// The live room of this visitor's attempt at the given day, if any — so
+// /daily can bring them back to it from any tab.
+export function findDailyRoom(vid, dayId) {
+  if (!vid) return null
+  for (const room of rooms.values()) {
+    if (room.daily?.id !== dayId || !room.match || room.match.phase === 'match_over') continue
+    const color = ['white', 'black'].find(c => room.players[c] && !room.players[c].bot && room.players[c].vid === vid)
+    if (color) return { code: room.code, token: room.players[color].token, phase: room.match.phase }
+  }
+  return null
+}
 
 // What a player may see of the day's spec: the enemy's mines stay hidden
 // (only how many), and the validation internals stay on the server.
@@ -594,6 +615,7 @@ export function handleRematch(io, socket) {
   if (room?.match?.phase !== 'match_over') return
   const color = socket.data.color
   const other = color === 'white' ? 'black' : 'white'
+  if (room.daily && dailyHooks?.canStart && !dailyHooks.canStart(room)) { socket.emit('game_error', { message: 'err.dailyDone' }); return }
   const rematch = { white: false, black: false, ...room.match.rematch, [color]: true }
   if (room.players[other]?.bot) rematch[other] = true
   if (rematch.white && rematch.black) { startMatch(io, room, { rematch: true }); return }
@@ -615,6 +637,11 @@ export function handleDraftDone(io, socket) {
   if (!room?.match) return
   const res = tryDraftDone(room.match, socket.data.color)
   if (res.error) { socket.emit('game_error', { message: res.error }); return }
+  // A daily battle is an attempt — refuse it once the day's are used up.
+  if (room.daily && room.match.phase === 'draft' && res.match.phase === 'battle' && dailyHooks?.start && !dailyHooks.start(room)) {
+    socket.emit('game_error', { message: 'err.dailyDone' })
+    return
+  }
   room.match = res.match
   broadcastMatch(io, room)
 }
@@ -754,6 +781,14 @@ export function leaveRoom(io, socket) {
 
   if (!room.match) {
     dropFromLobby(io, room, color)
+    return
+  }
+
+  // Leaving a daily attempt mid-battle keeps the seat: the battle waits
+  // ABANDONED_ROOM_MS for them to come back from the menu (see /daily).
+  if (room.daily && room.match.phase === 'battle') {
+    room.players[color].connected = false
+    if (!anyHumanConnected(room)) scheduleAbandonCheck(room)
     return
   }
 

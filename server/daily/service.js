@@ -6,7 +6,7 @@
 // is stored and never rebuilt once it has started — everyone plays the same day even
 // across deploys. Without a DB (STATS=off) everything lives in memory.
 import { Worker } from 'worker_threads'
-import { dayKey, dayNumber } from '../../client/src/game/daily.js'
+import { dayKey, dayNumber, DAILY_EPOCH } from '../../client/src/game/daily.js'
 import { GENERATOR_VERSION } from './generate.js'
 
 const SCHEMA = `
@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS daily_results (
   moves      INTEGER,            -- of the best
   attempts   INTEGER NOT NULL DEFAULT 0,
   wins       INTEGER NOT NULL DEFAULT 0,
+  log        TEXT,               -- one letter per attempt: w win, x loss, n in progress
+  taken      INTEGER,            -- of the best: enemy pieces' worth taken
+  army       TEXT,               -- of the best: JSON { placed, cards } (kept, not shown yet)
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (day, vid)
 ) WITHOUT ROWID;
@@ -31,6 +34,11 @@ CREATE INDEX IF NOT EXISTS daily_results_best ON daily_results(day, best);
 `
 
 const DAY_MS = 86400000
+// Attempts per day (an attempt starts when the battle does).
+export const MAX_ATTEMPTS = 5
+
+// Columns added after the table first shipped.
+const ADDED = [['log', 'TEXT'], ['taken', 'INTEGER'], ['army', 'TEXT']]
 const AHEAD = 2 // build today + this many days ahead
 
 function shiftDay(key, n) {
@@ -52,31 +60,37 @@ function memoryStore() {
     },
     rows: key => [...(results.get(key)?.values() ?? [])],
     daysWon: vid => [...results.entries()].filter(([, m]) => m.get(vid)?.wins > 0).map(([d]) => d),
+    byVid: vid => [...results.values()].map(m => m.get(vid)).filter(Boolean),
   }
 }
 
 function sqlStore(db) {
   db.exec(SCHEMA)
+  const cols = new Set(db.prepare('PRAGMA table_info(daily_results)').all().map(c => c.name))
+  for (const [name, type] of ADDED) if (!cols.has(name)) db.exec(`ALTER TABLE daily_results ADD COLUMN ${name} ${type}`)
   const q = {
     getSpec: db.prepare('SELECT spec FROM daily_days WHERE day = ?'),
     putSpec: db.prepare('INSERT OR IGNORE INTO daily_days (day, spec, created_at) VALUES (?, ?, ?)'),
     dropStale: db.prepare("DELETE FROM daily_days WHERE day > ? AND json_extract(spec, '$.v') IS NOT ?"),
     getRow: db.prepare('SELECT * FROM daily_results WHERE day = ? AND vid = ?'),
-    putRow: db.prepare(`INSERT INTO daily_results (day, vid, name, best, spent, moves, attempts, wins, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    putRow: db.prepare(`INSERT INTO daily_results (day, vid, name, best, spent, moves, attempts, wins, log, taken, army, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(day, vid) DO UPDATE SET name = excluded.name, best = excluded.best, spent = excluded.spent,
-        moves = excluded.moves, attempts = excluded.attempts, wins = excluded.wins, updated_at = excluded.updated_at`),
+        moves = excluded.moves, attempts = excluded.attempts, wins = excluded.wins, log = excluded.log,
+        taken = excluded.taken, army = excluded.army, updated_at = excluded.updated_at`),
     rows: db.prepare('SELECT * FROM daily_results WHERE day = ?'),
     daysWon: db.prepare('SELECT day FROM daily_results WHERE vid = ? AND wins > 0 ORDER BY day DESC LIMIT 400'),
+    byVid: db.prepare('SELECT * FROM daily_results WHERE vid = ? ORDER BY day DESC LIMIT 400'),
   }
   return {
     getSpec: key => { const r = q.getSpec.get(key); return r ? JSON.parse(r.spec) : null },
     putSpec: (key, spec) => q.putSpec.run(key, JSON.stringify(spec), Date.now()),
     dropStale: (after, v) => q.dropStale.run(after, v),
     getRow: (key, vid) => q.getRow.get(key, vid) ?? null,
-    putRow: r => q.putRow.run(r.day, r.vid, r.name, r.best, r.spent, r.moves, r.attempts, r.wins, r.updatedAt ?? Date.now()),
+    putRow: r => q.putRow.run(r.day, r.vid, r.name, r.best, r.spent, r.moves, r.attempts, r.wins, r.log ?? null, r.taken ?? null, r.army ?? null, r.updatedAt ?? Date.now()),
     rows: key => q.rows.all(key),
     daysWon: vid => q.daysWon.all(vid).map(r => r.day),
+    byVid: vid => q.byVid.all(vid),
   }
 }
 
@@ -87,6 +101,26 @@ export function streakOf(days, today) {
   let n = 0
   while (set.has(cur)) { n++; cur = shiftDay(cur, -1) }
   return n
+}
+
+// Longest run of consecutive days won.
+export function bestStreak(days) {
+  const sorted = [...new Set(days)].sort()
+  let best = 0, run = 0, prev = null
+  for (const d of sorted) {
+    run = prev && shiftDay(prev, 1) === d ? run + 1 : 1
+    best = Math.max(best, run)
+    prev = d
+  }
+  return best
+}
+
+// A row's attempts, oldest first: 'w' / 'x' / 'n' (still being played).
+// Rows from before the log existed only know their counts.
+export function attemptLog(row) {
+  if (!row) return ''
+  if (row.log != null) return row.log
+  return 'x'.repeat(Math.max(0, (row.attempts ?? 0) - (row.wins ?? 0))) + 'w'.repeat(row.wins ?? 0)
 }
 
 // The streak plus the last 7 days (oldest first, today last): won or not.
@@ -173,20 +207,103 @@ export function createDailyService({ db = null, build = null, log = console.log,
     return spec
   }
 
-  function record(key, vid, name, r) {
-    if (!vid) return null
+  function rowOf(key, vid, name) {
     const prev = store.getRow(key, vid)
-    const row = {
+    return {
       day: key, vid, name: name ?? prev?.name ?? null,
       best: prev?.best ?? null, spent: prev?.spent ?? null, moves: prev?.moves ?? null,
-      attempts: (prev?.attempts ?? 0) + 1,
-      wins: (prev?.wins ?? 0) + (r.won ? 1 : 0),
+      attempts: prev?.attempts ?? 0, wins: prev?.wins ?? 0,
+      log: attemptLog(prev), taken: prev?.taken ?? null, army: prev?.army ?? null,
       updated_at: prev?.updated_at ?? Date.now(),
     }
+  }
+  const save = row => store.putRow({ ...row, updatedAt: row.updated_at })
+
+  // Attempts used today, the one in progress included.
+  function attemptsUsed(key, vid) {
+    return vid ? attemptLog(store.getRow(key, vid)).length : 0
+  }
+  const canStart = (key, vid) => attemptsUsed(key, vid) < MAX_ATTEMPTS
+
+  // A battle began: that's an attempt, whatever happens next.
+  function start(key, vid, name) {
+    if (!vid) return true
+    const row = rowOf(key, vid, name)
+    if (row.log.length >= MAX_ATTEMPTS) return false
+    row.log += 'n'
+    row.attempts = row.log.length
+    save(row)
+    return true
+  }
+
+  // The attempt in progress was walked away from for good: a loss.
+  function abandon(key, vid) {
+    if (!vid) return
+    const row = rowOf(key, vid)
+    const i = row.log.lastIndexOf('n')
+    if (i < 0) return
+    row.log = row.log.slice(0, i) + 'x' + row.log.slice(i + 1)
+    save(row)
+  }
+
+  function record(key, vid, name, r, army = null) {
+    if (!vid) return null
+    const row = rowOf(key, vid, name)
+    const letter = r.won ? 'w' : 'x'
+    const i = row.log.lastIndexOf('n')
+    row.log = i < 0 ? row.log + letter : row.log.slice(0, i) + letter + row.log.slice(i + 1)
+    row.attempts = row.log.length
+    if (r.won) row.wins += 1
     const improved = r.won && (row.best == null || r.score > row.best || (r.score === row.best && r.moves < row.moves))
-    if (improved) Object.assign(row, { best: r.score, spent: r.spent, moves: r.moves, updated_at: Date.now() })
-    store.putRow({ ...row, updatedAt: row.updated_at })
+    if (improved) {
+      Object.assign(row, { best: r.score, spent: r.spent, moves: r.moves, taken: r.taken ?? 0, updated_at: Date.now() })
+      if (army) row.army = JSON.stringify(army)
+    }
+    save(row)
     return { improved }
+  }
+
+  // Your record across all days: the streak popover's numbers.
+  function stats(vid, today) {
+    const rows = vid ? store.byVid(vid) : []
+    const played = rows.filter(r => attemptLog(r).length > 0)
+    const won = played.filter(r => r.wins > 0)
+    const dist = [0, 0, 0, 0, 0, 0] // first win on attempt 1..5, then "not cleared"
+    let attemptsToWin = 0
+    for (const r of played) {
+      const log = attemptLog(r)
+      const first = log.indexOf('w')
+      if (first >= 0) { dist[Math.min(first, 4)]++; attemptsToWin += first + 1 }
+      else if (r.day !== today || log.length >= MAX_ATTEMPTS) dist[5]++
+    }
+    const daysWon = won.map(r => r.day)
+    return {
+      played: played.length,
+      cleared: won.length,
+      avgAttempts: won.length ? Math.round((attemptsToWin / won.length) * 10) / 10 : null,
+      dist,
+      bestStreak: bestStreak(daysWon),
+      ...streakInfo(daysWon, today),
+    }
+  }
+
+  // Your last few days (newest first) for the rating page's day list.
+  function history(vid, today, n = 14) {
+    const out = []
+    for (let i = 0; i < n; i++) {
+      const key = shiftDay(today, -i)
+      if (key < DAILY_EPOCH) break
+      const rows = store.rows(key)
+      const ranked = rows.filter(r => r.best != null).sort(byBest)
+      const mine = vid ? rows.find(r => r.vid === vid) : null
+      out.push({
+        day: key, number: dayNumber(key),
+        players: rows.length, finishers: ranked.length,
+        log: attemptLog(mine), best: mine?.best ?? null,
+        rank: mine?.best != null ? ranked.findIndex(r => r.vid === vid) + 1 : null,
+      })
+    }
+    return out
   }
 
   // What the menu tile and the result screen show.
@@ -195,17 +312,22 @@ export function createDailyService({ db = null, build = null, log = console.log,
     const ranked = rows.filter(r => r.best != null).sort(byBest)
     const mine = vid ? rows.find(r => r.vid === vid) ?? null : null
     const rank = mine?.best != null ? ranked.findIndex(r => r.vid === vid) + 1 : null
+    const entry = (r, i) => ({
+      rank: i + 1, name: r.name, score: r.best, me: r.vid === vid,
+      log: attemptLog(r), spent: r.spent, moves: r.moves, taken: r.taken ?? null,
+    })
     return {
       day: key,
       today,
       number: dayNumber(key),
+      maxAttempts: MAX_ATTEMPTS,
       players: rows.length,
       finishers: ranked.length,
-      top: ranked.slice(0, top).map((r, i) => ({ rank: i + 1, name: r.name, score: r.best, me: r.vid === vid })),
-      me: mine ? { best: mine.best, spent: mine.spent, moves: mine.moves, attempts: mine.attempts, wins: mine.wins, rank } : null,
+      top: ranked.slice(0, top).map(entry),
+      me: mine ? { ...(rank ? entry(mine, rank - 1) : {}), best: mine.best, spent: mine.spent, moves: mine.moves, taken: mine.taken ?? null, attempts: attemptLog(mine).length, wins: mine.wins, log: attemptLog(mine), rank } : null,
       ...streakInfo(vid ? store.daysWon(vid) : [], today), // streak always up to today
     }
   }
 
-  return { ensure, ensureAhead, today, record, board, getSpec: store.getSpec }
+  return { ensure, ensureAhead, today, record, start, abandon, attemptsUsed, canStart, board, stats, history, getSpec: store.getSpec }
 }

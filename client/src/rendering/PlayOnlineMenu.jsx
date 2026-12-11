@@ -20,7 +20,7 @@ function ColorAvatar({ color, size = 'md' }) {
   return <span className={`ui-avatar ${size} ${color}`}><Piece type="king" color={color} size={size === 'sm' ? 18 : 26} center thin /></span>
 }
 
-function ColorSeg({ value, onChange }) {
+export function ColorSeg({ value, onChange }) {
   return (
     <div className="ui-seg" role="radiogroup" aria-label={t('lobby.yourColor')}>
       {['white', 'black', 'random'].map(c => (

@@ -12,7 +12,7 @@ import {
   leaveRoom, handleDisconnect,
   subscribeLobby, unsubscribeLobby, broadcastLobbyList, broadcastMatchTo,
   setBotHook, setRoundHook, setEventHook, quickMatch, scheduleQuickStart,
-  setDailyHook, setDailySource, publicDailySpec,
+  setDailyHook, setDailyHooks, setDailySource, publicDailySpec, findDailyRoom,
 } from './rooms.js'
 import { createBotRoom, createDailyRoom, onRoomUpdate } from './bot.js'
 import { createDailyService } from './daily/service.js'
@@ -52,8 +52,16 @@ if (process.env.DAILY !== 'off') {
 }
 setDailySource(() => daily.today())
 setDailyHook((room, match) => {
-  const seat = room.players[dailyPlayer(match.daily)]
-  if (seat && !seat.bot) daily.record(match.daily.id, seat.vid ?? null, seat.name ?? null, match.dailyResult)
+  const color = dailyPlayer(match.daily)
+  const seat = room.players[color]
+  const army = match.draft ? { placed: match.draft.placed?.[color] ?? {}, cards: match.draft.picks?.[color]?.cards ?? [] } : null
+  if (seat && !seat.bot) daily.record(match.daily.id, seat.vid ?? null, seat.name ?? null, match.dailyResult, army)
+})
+const dailySeat = room => room.players[dailyPlayer(room.daily)]
+setDailyHooks({
+  start: room => { const s = dailySeat(room); return !s || s.bot ? true : daily.start(room.daily.id, s.vid ?? null, s.name ?? null) },
+  canStart: room => { const s = dailySeat(room); const today = daily.today(); return !s?.vid || !today || daily.canStart(today.id, s.vid) },
+  abandon: room => { const s = dailySeat(room); if (s?.vid) daily.abandon(room.daily.id, s.vid) },
 })
 
 // Game events → the analytics counters of every human seated in the room.
@@ -135,10 +143,16 @@ app.get('/api/daily', (req, res) => {
   const asked = !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === q && q >= DAILY_EPOCH ? q : today
   const key = asked < today ? asked : today
   const spec = key === today ? daily.today() : daily.getSpec(key)
+  const top = Math.min(200, Math.max(3, Number(req.query.top) || 10))
+  const live = key === today && spec ? findDailyRoom(vid, spec.id) : null
   res.json({
     spec: spec ? publicDailySpec(spec) : null,
     nextInMs: msToNextDay(),
-    board: daily.board(key, vid, { today }),
+    board: daily.board(key, vid, { today, top }),
+    // an attempt still waiting in a live room (left mid-battle): "Continue"
+    resume: live?.phase === 'battle',
+    stats: req.query.stats ? daily.stats(vid, today) : undefined,
+    history: req.query.history ? daily.history(vid, today) : undefined,
   })
 })
 
@@ -347,6 +361,13 @@ io.on('connection', (socket) => {
     if (mine?.daily?.id === spec.id && typeof token === 'string') {
       try { rejoinAndReply(code, token, reply); return } catch { /* seat gone — start fresh */ }
     }
+    // their attempt still running in a room this tab doesn't know (another
+    // tab, or they left mid-battle) — back into it
+    const live = findDailyRoom(socket.data.vid, spec.id)
+    if (live) {
+      try { rejoinAndReply(live.code, live.token, reply); return } catch { /* gone — start fresh */ }
+    }
+    if (!daily.canStart(spec.id, socket.data.vid)) { reply({ error: 'err.dailyDone' }); return }
     let res
     try {
       res = createDailyRoom(io, socket, { name, spec })

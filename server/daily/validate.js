@@ -2,7 +2,8 @@
 // against the same AI the live bot uses, to pick the day's budget: the
 // smallest multiple of the enemy's worth the AI can win with at least half
 // the time. A day nothing wins is thrown away (generate the next attempt).
-import { submitPick, submitDone, isDraftComplete, defaultKingSquare } from '../../client/src/game/draftEngine.js'
+import { submitPick, submitDone, isDraftComplete, defaultKingSquare, homeSquares } from '../../client/src/game/draftEngine.js'
+import { getLegalMoves } from '../../client/src/game/chess.js'
 import { createDailyDraft, createDailyBattle, dailyScore, dailyPlayer, dailyEnemy } from '../../client/src/game/daily.js'
 import { tryMove, tryPlayCard } from '../gameEngine.js'
 import { humanDrafter } from '../../tools/balance/lib/ai/draftAI.js'
@@ -33,6 +34,28 @@ function recruit(spec, rng, persona) {
     ds = res.draftState
   }
   return ds
+}
+
+// The enemy king sits on an open line (or a knight's jump) from the
+// player's zone and the player moves first: a piece bought onto that square
+// takes the king on move one. Such a day is thrown away.
+export function openShot(day) {
+  if (day.enemyFirst) return null
+  const me = dailyPlayer(day), enemy = dailyEnemy(day)
+  const taken = new Set([...(day.neutral ?? []), ...Object.keys(day.enemy.placed)])
+  const types = ['queen', 'rook', 'bishop', 'knight'].filter(t => !day.banned.pieces.includes(t))
+  const base = createDailyDraft({ ...day, budget: 999 }, 0)
+  const ksq = defaultKingSquare(base, me)
+  for (const sq of homeSquares(day.board, me)) {
+    if (taken.has(sq) || sq === ksq) continue
+    for (const type of types) {
+      const ds = { ...base, placed: { ...base.placed, [me]: { [ksq]: 'king', [sq]: type } } }
+      const gs = createDailyBattle(day, ds, 0)
+      const hits = getLegalMoves(gs, sq).some(to => gs.pieces[to]?.type === 'king' && gs.pieces[to].color === enemy)
+      if (hits) return { square: sq, type }
+    }
+  }
+  return null
 }
 
 // One full game; the result as dailyScore reports it.
@@ -89,14 +112,17 @@ export function tuneBudget(day, { log = () => {} } = {}) {
 
 // The day for `key`: the first candidate attempt that turns out winnable.
 export function buildDay(key, { maxAttempts = 6, log = () => {} } = {}) {
-  let last = null
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+  let last = null, played = 0
+  // a skipped candidate (open king) doesn't use up one of the played attempts
+  for (let attempt = 0; played < maxAttempts && attempt < maxAttempts * 4; attempt++) {
     const day = generateCandidate(key, attempt)
-    last = day
+    const shot = openShot(day)
+    if (shot) { log(`[daily] ${key} attempt ${attempt}: king open to a ${shot.type} on ${shot.square}, skipped`); continue }
+    last = day; played++
     log(`[daily] ${key} attempt ${attempt}: ${day.board.id} ${day.board.cols}x${day.board.rows}, ${day.enemy.archetype}, mods ${day.mods.map(m => m.id).join('+')}`)
     const tuned = tuneBudget(day, { log })
     if (tuned) return { ...tuned, attempt }
   }
   // Nothing passed — ship the last candidate with the most generous budget.
-  return { ...withBudget(last, BUDGET_FACTORS.at(-1)), attempt: maxAttempts - 1, unvalidated: true }
+  return { ...withBudget(last ?? generateCandidate(key, 0), BUDGET_FACTORS.at(-1)), attempt: maxAttempts - 1, unvalidated: true }
 }

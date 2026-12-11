@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import OnlineApp from './OnlineApp'
 import SandboxApp from './SandboxApp'
 import PatchNotes from './rendering/PatchNotes'
-import MainMenu from './rendering/MainMenu'
+import Home from './rendering/home/Home'
 import MenuLayout from './rendering/MenuLayout'
 import PageTransition from './rendering/PageTransition'
 import { PATCH_NOTES } from './game/patchNotes'
@@ -43,6 +43,13 @@ function modeFor(pathname) {
   if (pathname === '/online' || pathname === '/daily' || pathname.startsWith('/room/')) return 'online'
   if (pathname === '/sandbox') return 'sandbox'
   return null
+}
+
+// Home's tab from the URL: / the daily, /rating, /play.
+function homeTab(pathname) {
+  if (pathname === '/rating') return 'rating'
+  if (pathname === '/play') return 'play'
+  return 'daily'
 }
 
 export default function App() {
@@ -86,16 +93,23 @@ export default function App() {
   return (
     <MenuLayout>
       <PageTransition pageKey={mode ?? 'menu'} noExitSnapshotFor={['sandbox']}>
-        {mode === 'online' && <OnlineApp onExit={() => navigate('/')} />}
+        {mode === 'online' && <OnlineApp onExit={(to = '/', state) => navigate(to, { replace: !!state, state })} />}
         {mode === 'sandbox' && <SandboxApp onExit={() => navigate('/')} />}
         {mode === null && (
           <>
             {patchNotesOpen && <PatchNotes onClose={() => setPatchNotesOpen(false)} />}
-            <MainMenu
-              onQuickMatch={() => navigate('/online', { state: { quick: true } })}
-              onPlayOnline={() => navigate('/online')}
-              onPlayBot={() => navigate('/online', { state: { bot: true } })}
-              onDaily={() => navigate('/daily')}
+            <Home
+              tab={homeTab(location.pathname)}
+              onTab={k => {
+                if (k === 'rating') track('daily_board_open')
+                navigate(k === 'daily' ? '/' : `/${k}`)
+              }}
+              onPlayDaily={() => navigate('/daily')}
+              onQuickMatch={() => navigate('/online', { state: { quick: true, from: '/play' } })}
+              onCreate={color => navigate('/online', { state: { create: color, from: '/play' } })}
+              onJoin={code => navigate(`/room/${code}`, { state: { from: '/play' } })}
+              onPlayBot={(level, color) => navigate('/online', { state: { bot: { level, color }, from: '/play' } })}
+              joinError={location.state?.joinError ? location.state : null}
               onOpenPatchNotes={openPatchNotes}
               unseenPatch={unseenPatch}
             />

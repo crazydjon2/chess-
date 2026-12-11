@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { GENERATOR_VERSION, generateCandidate, withBudget, enemyValue, MOD_IDS, modsFor, modGroup, themeFor } from './generate.js'
-import { createDailyService, streakOf, streakInfo } from './service.js'
+import { createDailyService, streakOf, streakInfo, MAX_ATTEMPTS } from './service.js'
 import { createDailyMatch, tryDraftPick, tryDraftDone, applyRoundResult } from '../matchEngine.js'
 import { createDailyDraft, createDailyBattle, dailyScore, dailyPoints, dayNumber, SPEED_PAR } from '../../client/src/game/daily.js'
 import { nextItemCost, submitPick } from '../../client/src/game/draftEngine.js'
@@ -288,5 +288,73 @@ describe('daily black days', () => {
     const r = playDaily(spec, (await import('../../tools/balance/lib/rng.js')).mulberry32(3), 'aggro', 'normal')
     expect(r.spent).toBeGreaterThan(0)
     expect(r.moves).toBeGreaterThan(0)
+  })
+})
+
+describe('daily attempts (Wordle format)', () => {
+  const quiet = { build: async () => ({ v: 1, budget: 30 }), log: () => {}, autoBuild: false }
+  const k = '2026-12-05'
+
+  it('an attempt starts with the battle and the day allows five', () => {
+    const svc = createDailyService(quiet)
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+      expect(svc.canStart(k, 'aaaaaaaa')).toBe(true)
+      expect(svc.start(k, 'aaaaaaaa', 'Ann')).toBe(true)
+      svc.record(k, 'aaaaaaaa', 'Ann', { won: i === 1, score: i === 1 ? 40 : null, spent: 10, moves: 10, taken: 5 })
+    }
+    expect(svc.canStart(k, 'aaaaaaaa')).toBe(false)
+    expect(svc.start(k, 'aaaaaaaa', 'Ann')).toBe(false)
+    expect(svc.board(k, 'aaaaaaaa').me).toMatchObject({ log: 'xwxxx', attempts: 5, wins: 1, best: 40, taken: 5, rank: 1 })
+  })
+
+  it('a win does not close the day and the best one counts', () => {
+    const svc = createDailyService(quiet)
+    svc.start(k, 'aaaaaaaa', 'Ann'); svc.record(k, 'aaaaaaaa', 'Ann', { won: true, score: 40, spent: 10, moves: 10, taken: 0 }, { placed: { e1: 'king' }, cards: [] })
+    svc.start(k, 'aaaaaaaa', 'Ann'); svc.record(k, 'aaaaaaaa', 'Ann', { won: true, score: 55, spent: 5, moves: 10, taken: 10 }, { placed: { d1: 'king' }, cards: [] })
+    svc.start(k, 'aaaaaaaa', 'Ann'); svc.record(k, 'aaaaaaaa', 'Ann', { won: true, score: 20, spent: 20, moves: 10, taken: 0 })
+    const b = svc.board(k, 'aaaaaaaa')
+    expect(b.me).toMatchObject({ best: 55, log: 'www', taken: 10 })
+    expect(b.top[0]).toMatchObject({ name: 'Ann', score: 55, log: 'www', spent: 5, moves: 10, taken: 10 })
+  })
+
+  it('an abandoned battle becomes a loss; a running one shows as n', () => {
+    const svc = createDailyService(quiet)
+    svc.start(k, 'aaaaaaaa', 'Ann')
+    expect(svc.board(k, 'aaaaaaaa').me.log).toBe('n')
+    expect(svc.attemptsUsed(k, 'aaaaaaaa')).toBe(1)
+    svc.abandon(k, 'aaaaaaaa')
+    expect(svc.board(k, 'aaaaaaaa').me.log).toBe('x')
+  })
+
+  it('stats: days played, cleared, first-win distribution, best streak', () => {
+    const svc = createDailyService(quiet)
+    const play = (day, log) => { for (const c of log) { svc.start(day, 'aaaaaaaa', 'Ann'); svc.record(day, 'aaaaaaaa', 'Ann', { won: c === 'w', score: c === 'w' ? 30 : null, spent: 1, moves: 1 }) } }
+    play('2026-12-01', 'w')
+    play('2026-12-02', 'xw')
+    play('2026-12-03', 'xxxxx')
+    play('2026-12-04', 'xxw')
+    play('2026-12-05', 'w')
+    const s = svc.stats('aaaaaaaa', '2026-12-05')
+    expect(s).toMatchObject({ played: 5, cleared: 4, bestStreak: 2, streak: 2 })
+    expect(s.dist).toEqual([2, 1, 1, 0, 0, 1])
+    expect(s.avgAttempts).toBe(1.8)
+    const h = svc.history('aaaaaaaa', '2026-12-05', 3)
+    expect(h.map(d => d.log)).toEqual(['w', 'xxw', 'xxxxx'])
+    expect(h[0]).toMatchObject({ day: '2026-12-05', rank: 1, finishers: 1 })
+  })
+
+  it('rows from before the log keep their counts', async () => {
+    const { attemptLog } = await import('./service.js')
+    expect(attemptLog({ attempts: 3, wins: 1, log: null })).toBe('xxw')
+    expect(attemptLog(null)).toBe('')
+  })
+})
+
+describe('daily open king', () => {
+  it('spots a king a piece bought into the zone takes on move one', async () => {
+    const { openShot } = await import('./validate.js')
+    // 2026-12-10 #0: the black king faces the player's zone down an open file
+    expect(openShot(generateCandidate('2026-12-10', 0))).toEqual({ square: 'd7', type: 'queen' })
+    expect(openShot({ ...generateCandidate('2026-12-10', 0), enemyFirst: true })).toBeNull()
   })
 })
