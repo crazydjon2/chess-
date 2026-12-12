@@ -322,6 +322,9 @@
 .rt-head .rt-boardbtn { margin-left: auto; }
 .rt-boardbtn { height: 40px; padding: 0 14px; font-size: 14px; font-weight: 700; }
 
+.rt-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; transition: opacity 0.15s; }
+.rt.phone .rt-body { gap: 10px; }
+.rt-body.loading { opacity: 0.55; pointer-events: none; transition-delay: 0.12s; }
 .rt-pod { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; flex-shrink: 0; }
 .rt-pod-card {
   min-width: 0; padding: 14px 10px 12px; border-radius: 16px;
@@ -489,6 +492,11 @@
 .hm-main > * > *:nth-child(3) { --hm-i: 2; }
 .hm-main > * > *:nth-child(4) { --hm-i: 3; }
 .hm-main > * > *:nth-child(n+5) { --hm-i: 4; }
+/* the rating's panels fill the whole height: sliding them up from below (and
+   the pop's overshoot) pushes them past main's edge for a moment and a
+   scrollbar flashes. They grow in place instead, never past their own box. */
+.hm-main > .rt > * { animation-name: hm-fill-in; animation-timing-function: var(--ease-out); transform-origin: 50% 0; }
+@keyframes hm-fill-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .hm-main > * > * { animation: none; } }
 
 /* ── the daily as a puzzle level (banner, tray, shine: every layout;
@@ -518,12 +526,6 @@
 .hm-day.phone .hm-timer { align-items: center; }
 .hm-day.phone .hm-clock { --t: 24px; }
 
-/* the board on its tray */
-.hm-day .dl-mini {
-  padding: 6px; border-radius: 12px;
-  background: var(--c-panel-hi);
-  box-shadow: inset 0 0 0 2px var(--c-edge), 0 5px 0 var(--c-panel-depth), 0 0 0 4px var(--c-inset), 0 8px 18px rgba(0, 0, 0, 0.35);
-}
 .hm-day.phone .hm-day-board { padding: 4px 0 4px 4px; }
 
 /* conditions as stickers */

@@ -1,4 +1,5 @@
 import express from 'express'
+import { compressedStatic } from './staticFiles.js'
 import { createServer } from 'http'
 import { Server } from 'socket.io'
 import cors from 'cors'
@@ -170,14 +171,18 @@ app.post('/api/feedback', textBody('16kb'), (req, res) => {
 // reach this catch-all: engine.io intercepts anything under its own path
 // before Express's routes ever see it (see socket.io's httpServer.attach),
 // so this is safe to register unconditionally.
-app.use(express.static(CLIENT_DIST))
+app.use(compressedStatic(CLIENT_DIST))
+app.use(express.static(CLIENT_DIST, { cacheControl: false }))
 // /daily gets its own link preview (the challenge card + today's number).
 let indexHtml = null
 app.get('/daily', (_req, res, next) => {
   try { indexHtml ??= readFileSync(path.join(CLIENT_DIST, 'index.html'), 'utf8') } catch { return next() }
   res.type('html').send(withMeta(indexHtml, dailyMeta(dayNumber(dayKey()))))
 })
-app.get('*', (_req, res) => res.sendFile(path.join(CLIENT_DIST, 'index.html')))
+// a missing hashed asset (an old tab after a deploy) is a plain 404, never
+// the SPA page cached for a year under that name
+app.get('/assets/*', (_req, res) => res.status(404).set('Cache-Control', 'no-store').end())
+app.get('*', (_req, res) => res.sendFile(path.join(CLIENT_DIST, 'index.html'), { cacheControl: false }))
 
 const httpServer = createServer(app)
 const io = new Server(httpServer, {

@@ -1,16 +1,5 @@
 import ru from './locales/ru.js'
 import en from './locales/en.js'
-import uk from './locales/uk.js'
-import es from './locales/es.js'
-import pt from './locales/pt.js'
-import fr from './locales/fr.js'
-import de from './locales/de.js'
-import it from './locales/it.js'
-import pl from './locales/pl.js'
-import tr from './locales/tr.js'
-import zh from './locales/zh.js'
-import ja from './locales/ja.js'
-import ko from './locales/ko.js'
 
 // Tiny dependency-free i18n.
 //   t(key, vars)      — '{name}' placeholders filled from vars
@@ -21,7 +10,30 @@ import ko from './locales/ko.js'
 // App.jsx subscribes via useLang() (index.js), so a language switch re-renders the tree.
 // Kept React-free: server/ and tools/ import cards.js/economy.js, which use t().
 
-const DICTS = { ru, en, uk, es, pt, fr, de, it, pl, tr, zh, ja, ko }
+// ru (source) and en (fallback) are always here; every other language is
+// its own small file, fetched only when it's the one in use (main.jsx waits
+// for it before the first render — see langReady).
+const DICTS = { ru, en }
+const LOADERS = {
+  uk: () => import('./locales/uk.js'),
+  es: () => import('./locales/es.js'),
+  pt: () => import('./locales/pt.js'),
+  fr: () => import('./locales/fr.js'),
+  de: () => import('./locales/de.js'),
+  it: () => import('./locales/it.js'),
+  pl: () => import('./locales/pl.js'),
+  tr: () => import('./locales/tr.js'),
+  zh: () => import('./locales/zh.js'),
+  ja: () => import('./locales/ja.js'),
+  ko: () => import('./locales/ko.js'),
+}
+const known = code => code in DICTS || code in LOADERS
+
+// Loads a language's dictionary (no-op if it's already here).
+export function loadLang(code) {
+  if (DICTS[code] || !LOADERS[code]) return Promise.resolve()
+  return LOADERS[code]().then(m => { DICTS[code] = m.default })
+}
 
 export const LANGUAGES = [
   { code: 'en', label: 'English' },
@@ -46,14 +58,14 @@ function detect() {
   if (typeof window === 'undefined') return 'ru'
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved && DICTS[saved]) return saved
+    if (saved && known(saved)) return saved
   } catch {
     // localStorage unavailable — fall through to the browser language.
   }
   const prefs = typeof navigator !== 'undefined' ? (navigator.languages ?? [navigator.language]) : []
   for (const p of prefs) {
     const code = String(p || '').toLowerCase().split('-')[0]
-    if (DICTS[code]) return code
+    if (known(code)) return code
   }
   return 'en'
 }
@@ -66,10 +78,15 @@ function applyDocumentLang() {
 }
 applyDocumentLang()
 
+// resolves once the current language's dictionary is loaded (never rejects:
+// on a failed fetch the UI falls back to English)
+export const langReady = loadLang(lang).catch(() => {})
+
 export function getLang() { return lang }
 
-export function setLang(code) {
-  if (!DICTS[code] || code === lang) return
+export async function setLang(code) {
+  if (!known(code) || code === lang) return
+  try { await loadLang(code) } catch { return }
   lang = code
   try { localStorage.setItem(STORAGE_KEY, code) } catch { /* not persisted */ }
   applyDocumentLang()
@@ -82,7 +99,7 @@ export function subscribe(fn) {
 }
 
 function lookup(key) {
-  return DICTS[lang][key] ?? en[key] ?? ru[key]
+  return DICTS[lang]?.[key] ?? en[key] ?? ru[key]
 }
 
 function fill(str, vars) {

@@ -67,6 +67,9 @@
   --board-sq-light: #F1E5D6;
   --board-sq-dark: #B48E78;
   --board-sq-void: #231815;
+  --board-sq-light-side: #B9A68D;  /* tile thickness under a light square */
+  --board-sq-dark-side: #7F5F4E;
+  --board-sq-rim: #16141F;
   --board-sq-gloss: inset 0 3px 0 rgba(255,255,255,0.35), inset 0 -5px 0 rgba(60,30,15,0.16);
   --board-frame: #2A1D19;
   --board-frame-rim: #52403A;
@@ -83,7 +86,7 @@
   --board-hl-premove: rgba(90, 150, 220, 0.5);
   --board-hl-check: rgba(224, 60, 40, 0.6);
   --board-hl-last: rgba(242, 181, 68, 0.18);
-  --board-tilt: 34deg;          /* 0deg = flat board; pieces follow automatically */
+  --board-tilt: 28deg;          /* 0deg = flat board; pieces follow automatically */
   --board-scale: 0.93;
 
   /* Pieces (glyph skin) */
@@ -139,10 +142,8 @@
   :root {
     --board-tilt: 22deg;
     --board-scale: 1;
-    --board-pad: 4px;
-    --board-coord: 12px;
     --board-fill: 0.99;
-    --board-depth: 10px;
+    --board-depth: 12px;
     --board-head: 0.3;     /* less headroom above the back rank */
     --board-persp: 4;      /* farther camera: the near rank widens less */
   }

@@ -155,7 +155,12 @@ export default function RatingTab({ today: todayData, layout, onPlay }) {
   const [picked, setPicked] = useState(null) // null = today
   const past = picked && picked !== today ? picked : null
   const pastData = useDailyData(past, { top: 200 })
-  const data = past ? (pastData?.board?.day === past ? pastData : null) : todayData
+  const fresh = past ? (pastData?.board?.day === past ? pastData : null) : todayData
+  // while the picked day loads, the last shown day stays up: blanking it
+  // remounts the board panel and the layout jumps (and replays its entrance)
+  const [shown, setShown] = useState(null)
+  if (fresh && fresh !== shown) setShown(fresh)
+  const data = fresh ?? shown
   const [pickOpen, setPickOpen] = useState(false)
   const [boardOpen, setBoardOpen] = useState(false)
   const history = todayData?.history ?? []
@@ -166,10 +171,14 @@ export default function RatingTab({ today: todayData, layout, onPlay }) {
 
   if (!todayData?.board) return <div className="hm-loading">{t('daily.loading')}</div>
   const b = data?.board
+  const num = history.find(h => h.day === day)?.number ?? b?.number ?? ''
+  const loading = !fresh
   const sub = b && `${isToday ? t('daily.today').toLowerCase() + ' · ' : ''}${t('daily.finishersOf', { n: b.finishers, m: b.players })}`
 
   const main = !data ? <div className="hm-loading">…</div> : (
-    <Table data={data} compact={layout === 'phone'} onPlay={onPlay} isToday={isToday} />
+    <div className={`rt-body${loading ? ' loading' : ''}`}>
+      <Table data={data} compact={layout === 'phone'} onPlay={onPlay} isToday={isToday} />
+    </div>
   )
 
   if (layout === 'phone') {
@@ -178,7 +187,7 @@ export default function RatingTab({ today: todayData, layout, onPlay }) {
         <div className="rt-nav">
           <button className="ui-btn icon" onClick={() => pick(shift(day, -1))} disabled={!oldest || day <= oldest} aria-label={t('daily.prevDay')}><IconBack size={20} /></button>
           <button className="ui-btn rt-nav-day" onClick={() => setPickOpen(true)} data-testid="rating-day">
-            <b>{isToday ? t('daily.today') : dayLabel(day)} · #{b?.number ?? ''}</b><IconDown size={16} />
+            <b>{isToday ? t('daily.today') : dayLabel(day)} · #{num}</b><IconDown size={16} />
           </button>
           <button className="ui-btn icon" onClick={() => pick(shift(day, 1))} disabled={isToday} aria-label={t('daily.nextDay')}><IconForward size={20} /></button>
         </div>
@@ -204,7 +213,7 @@ export default function RatingTab({ today: todayData, layout, onPlay }) {
       <section className="hm-panel rt-main" data-testid="rating">
         {layout === 'tab' && <DayList history={history} today={today} day={day} onPick={pick} className="strip" />}
         <header className="rt-head">
-          <h2>{t('daily.titleShort')} #{b?.number ?? ''}</h2>
+          <h2>{t('daily.titleShort')} #{num}</h2>
           <span>{sub}</span>
           {layout === 'tab' && data?.spec && <button className="ui-btn rt-boardbtn" onClick={() => setBoardOpen(true)}>{t('daily.boardOfDay')}</button>}
         </header>

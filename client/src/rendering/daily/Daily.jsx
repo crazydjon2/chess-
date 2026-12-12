@@ -95,7 +95,7 @@ export function MiniBoard({ spec, cell = 30 }) {
   const stones = new Set(spec.neutral ?? [])
   const pieces = spec.enemy.placed
   return (
-    <div className="dl-mini" style={{ gridTemplateColumns: `repeat(${cols}, ${cell}px)`, gridAutoRows: `${cell}px` }} role="img" aria-label={t('daily.boardAria')}>
+    <div className="dl-mini" style={{ gridTemplateColumns: `repeat(${cols}, ${cell}px)`, gridAutoRows: `${cell}px`, '--cell': `${cell}px` }} role="img" aria-label={t('daily.boardAria')}>
       {Array.from({ length: rows }, (_, i) => (black ? i + 1 : rows - i)).map(rank =>
         Array.from({ length: cols }, (_, i) => (black ? cols - 1 - i : i)).map(c => {
           const sq = String.fromCharCode(97 + c) + rank

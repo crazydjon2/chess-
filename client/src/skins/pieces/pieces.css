@@ -25,11 +25,15 @@
   transform: translateY(4%);
 }
 .pz-glyph.white {
+  --pz-gl: 1;        /* glint strength */
+  --pz-ao: 0.22;     /* darkening toward the foot */
   --pz-lit: var(--piece-white-fill);
   --pz-shade: var(--piece-white-shade);
   --pz-line: var(--piece-white-line);
 }
 .pz-glyph.black {
+  --pz-gl: 0.1;
+  --pz-ao: 0.35;
   --pz-lit: var(--piece-black-hi);
   --pz-shade: var(--piece-black-fill);
   --pz-line: var(--piece-black-line);
@@ -51,7 +55,12 @@
   inset: -0.3em -0.1em -0.15em -0.1em;
   padding: 0.3em 0 0 0.1em;
   -webkit-text-stroke: 0;
-  background: linear-gradient(105deg, var(--pz-lit) 0 50%, var(--pz-shade) 72%);
+  /* light from the top-left: a soft glint, the face darkening toward the
+     foot, shade on the right */
+  background:
+    radial-gradient(ellipse 26% 18% at 34% 32%, rgb(255 255 255 / var(--pz-gl)) 0 60%, transparent 100%),
+    linear-gradient(180deg, transparent 55%, rgb(40 20 10 / var(--pz-ao)) 100%),
+    linear-gradient(105deg, var(--pz-lit) 0 46%, var(--pz-shade) 70%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;

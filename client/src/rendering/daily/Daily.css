@@ -25,19 +25,27 @@
 /* ── mini board ─────────────────────────────────────────────────────── */
 .dl-mini {
   display: grid;
-  padding: 5px;
-  border-radius: 12px;
-  background: var(--c-inset);
-  box-shadow: inset 0 0 0 2px var(--c-inset-edge), 0 4px 0 var(--c-panel-depth);
   width: max-content;
+  /* same chunky tiles as the game board (board.css): a slab under each
+     tile shows only where no tile stands in front of it */
+  --slab: max(3px, calc(var(--cell) * 0.16));
+  --rim: max(4px, calc(var(--cell) * 0.22));
+  padding-bottom: var(--rim);
+  transform: perspective(calc(var(--cell) * 22)) rotateX(18deg);
+  transform-origin: 50% 60%;
 }
-.dl-mini-c { position: relative; display: flex; align-items: center; justify-content: center; }
+.dl-mini-c {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  border-radius: calc(var(--cell) * 0.12);
+  --side: var(--board-sq-light-side, #B9A68D);
+  box-shadow: inset 0 0 0 1.5px rgba(22, 20, 31, 0.15), 0 var(--slab) 0 var(--side), 0 var(--rim) 0 var(--board-sq-rim, #16141F);
+}
 .dl-mini-c.light { background: var(--board-sq-light, #EFE3D0); }
-.dl-mini-c.dark { background: var(--board-sq-dark, #B48E78); }
-.dl-mini-c.hole { background: transparent; }
-.dl-mini-c.mine { box-shadow: inset 0 0 0 1px rgba(217, 154, 43, 0.55); }
-.dl-mini-c.mine.light { background: color-mix(in srgb, var(--board-sq-light, #EFE3D0) 55%, #F2B544); }
-.dl-mini-c.mine.dark { background: color-mix(in srgb, var(--board-sq-dark, #B48E78) 62%, #F2B544); }
+.dl-mini-c.dark { background: var(--board-sq-dark, #B48E78); --side: var(--board-sq-dark-side, #7F5F4E); }
+.dl-mini-c.hole { background: transparent; box-shadow: none; }
+.dl-mini-c.mine.light { background: color-mix(in srgb, var(--board-sq-light, #EFE3D0) 55%, #F2B544); --side: color-mix(in srgb, var(--board-sq-light-side, #B9A68D) 70%, #B07A18); }
+.dl-mini-c.mine.dark { background: color-mix(in srgb, var(--board-sq-dark, #B48E78) 62%, #F2B544); --side: color-mix(in srgb, var(--board-sq-dark-side, #7F5F4E) 70%, #B07A18); }
+.dl-mini-c .pz { filter: drop-shadow(0 2px 1px rgba(22, 20, 31, 0.35)); }
 
 /* ── attempt squares ────────────────────────────────────────────────── */
 .dl-att { --a: 34px; display: inline-flex; gap: calc(var(--a) * 0.24); flex-shrink: 0; }

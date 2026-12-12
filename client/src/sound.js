@@ -32,10 +32,10 @@ const SOUND_FILES = {
   move:   '/sounds/move.wav',
   get:    '/sounds/get.wav',
   lost:   '/sounds/lost.wav',
-  win:    '/sounds/win.wav',
-  lose:   '/sounds/lose.wav',
+  win:    '/sounds/win.mp3',
+  lose:   '/sounds/lose.mp3',
   click:  '/sounds/click.wav',
-  card:   '/sounds/card.wav',
+  card:   '/sounds/card.mp3',
   buy:    '/sounds/get.wav',
   // yourTurn: '/sounds/your-turn.wav',
 }

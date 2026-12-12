@@ -22,6 +22,11 @@
 
 @media (hover: hover) and (pointer: fine) {
   .ui-btn:hover:not(:disabled) { transform: translateY(var(--fx-lift)); filter: brightness(1.1); box-shadow: 0 7px 0 var(--c-panel-depth), inset 0 0 0 2px var(--c-edge); }
+  /* the lift moves the hit box up; with the cursor on the bottom edge the
+     button left it, dropped back under it and rose again, forever. A strip
+     under the lifted button keeps it hovered (the transform makes the button
+     the containing block, so this needs no position on the button). */
+  .ui-btn:hover:not(:disabled)::before { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: calc(1px - var(--fx-lift)); }
   .ui-btn.primary:hover:not(:disabled) { box-shadow: 0 7px 0 var(--c-accent-depth), 0 10px 22px var(--fx-glow); filter: brightness(1.05); }
   .ui-btn.danger:hover:not(:disabled) { box-shadow: 0 7px 0 var(--c-danger-depth), 0 10px 22px rgba(224, 97, 74, 0.35); }
   .ui-btn.danger-text:hover:not(:disabled) { box-shadow: 0 7px 0 var(--c-panel-depth), inset 0 0 0 2px var(--c-danger); }
@@ -168,11 +173,8 @@
 /* ── Board ─────────────────────────────────────────────────────────── */
 /* Squares you can act on answer the cursor; your own pieces lift a little. */
 @media (hover: hover) and (pointer: fine) {
-  .bd-cell.can:hover { box-shadow: inset 0 0 0 4px var(--board-hl-select); background: rgba(242, 181, 68, 0.12); }
-  .bd-cell.can.cap:hover { box-shadow: inset 0 0 0 4px var(--c-danger); background: rgba(224, 97, 74, 0.12); }
   .bd-piece.mine.hovered:not(.lifted):not(.dragging) .bd-stand { --pz-lift: -5%; }
 }
-.bd-cell { transition: box-shadow 0.12s ease, background 0.12s ease; }
 
 /* ── Click burst ───────────────────────────────────────────────────── */
 .fx-burst {

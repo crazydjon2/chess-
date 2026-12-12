@@ -1,7 +1,7 @@
 import { t, playerName } from '../i18n'
 import { useEffect, useState } from 'react'
 import GameView from './GameView'
-import ResultModal from './match/ResultModal'
+import ResultModal, { ResultBeat, resultBeat, useRevealAfter } from './match/ResultModal'
 import { IDLE } from '../game/boardMode'
 import { play } from '../sound'
 
@@ -35,17 +35,28 @@ export function outcomeFor(result, viewerColor) {
 export default function RoundSummary({ match, previousMyColor, room, onContinue, onExit }) {
   const [historyIndex, setHistoryIndex] = useState(null)
   const [hidden, setHidden] = useState(false)
+  const result = match.lastRoundResult
   // Fixed once: re-deriving it on every update (e.g. the opponent pressing
   // "continue") changed the bar's animation-duration mid-run → it jumped.
-  const [countdownMs] = useState(() => (match.summaryDeadline ? Math.max(0, match.summaryDeadline - Date.now()) : 0))
-  const result = match.lastRoundResult
+  // The bar starts when the result shows (after the beat), so the beat is
+  // taken off — otherwise it ends ~2s after the server moves on.
+  const [countdownMs] = useState(() => (match.summaryDeadline ? Math.max(0, match.summaryDeadline - Date.now() - resultBeat(result)) : 0))
   const outcome = outcomeFor(result, previousMyColor)
 
+  // The round ended on the board: replay its last move and hold the result
+  // a beat, so the player sees what happened before the verdict.
+  const [revealed, skipBeat] = useRevealAfter(true, resultBeat(result))
+  const [finalMove] = useState(() => {
+    const log = match.previousGameState?.actionLog ?? []
+    const e = [...log].reverse().find(x => x.kind === 'move')
+    return e && !e.hidden && resultBeat(result) ? { type: e.capturedType ? 'capture' : 'move', from: e.from, to: e.to, ts: Date.now() } : null
+  })
+  // the jingle comes with the end itself, not with the card a beat later
   useEffect(() => {
     if (outcome === 'win') play('win')
     else if (outcome === 'loss') play('lose')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match.previousRound])
+  }, [])
 
   const gameState = match.previousGameState
   if (!gameState) return null
@@ -69,6 +80,7 @@ export default function RoundSummary({ match, previousMyColor, room, onContinue,
       names={names}
       scores={{ [previousMyColor]: myScore, [oppColor]: theirScore }}
       gameState={gameState}
+      lastMoveAnim={historyIndex == null ? finalMove : null}
       boardMode={IDLE}
       dispatch={() => {}}
       myColor={previousMyColor}
@@ -81,7 +93,8 @@ export default function RoundSummary({ match, previousMyColor, room, onContinue,
       hand={{ cards: [], isActive: false }}
       actions={hidden ? <button className="ui-btn primary keep-lbl" onClick={() => setHidden(false)}><span className="lbl">{t('summary.showResult')}</span></button> : null}
     >
-      {!hidden && (
+      {!revealed && <ResultBeat text={resultLine(result)} outcome={outcome} onSkip={skipBeat} />}
+      {revealed && !hidden && (
         <ResultModal
           title={title}
           reason={resultLine(result)}

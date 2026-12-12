@@ -2,7 +2,7 @@ import { t, tErr } from './i18n'
 import { useState, useReducer, useCallback } from 'react'
 import GameView from './rendering/GameView'
 import PromotionPicker from './rendering/PromotionPicker'
-import ResultModal from './rendering/match/ResultModal'
+import ResultModal, { ResultBeat, resultBeat, useRevealAfter } from './rendering/match/ResultModal'
 import { resultLine } from './rendering/RoundSummary'
 import { SettingsButton } from './rendering/Settings'
 import { IconRefresh } from './rendering/ui/Icons'
@@ -111,12 +111,12 @@ export default function SandboxApp({ onExit }) {
       }
     }
     if (res.meteorStrikes && res.meteorStrikes.length > 0) {
-      setMeteorStrikeAnim({ strikes: res.meteorStrikes, ts: Date.now() })
-      setTimeout(() => setMeteorStrikeAnim(null), 900)
+      { const ts = Date.now(); setMeteorStrikeAnim({ strikes: res.meteorStrikes, ts })
+      setTimeout(() => setMeteorStrikeAnim(a => (a?.ts === ts ? null : a)), 3000) }
     }
     if (res.mineStrike) {
-      setMineStrikeAnim({ strike: res.mineStrike, ts: Date.now() })
-      setTimeout(() => setMineStrikeAnim(null), 900)
+      { const ts = Date.now(); setMineStrikeAnim({ strike: res.mineStrike, ts })
+      setTimeout(() => setMineStrikeAnim(a => (a?.ts === ts ? null : a)), 3300) }
     }
     if (res.result) setGameResult(res.result)
   }
@@ -135,6 +135,8 @@ export default function SandboxApp({ onExit }) {
 
   const myColor  = gameState.turn // whoever's turn it is controls the bottom panel/hand
   const gameOver = !!gameResult
+  // a board ending (king taken…) plays out before the result appears
+  const [resultShown, skipBeat] = useRevealAfter(gameOver, resultBeat(gameResult))
   const cardsLocked = gameState.cardPlayedThisTurn
 
 
@@ -222,7 +224,8 @@ export default function SandboxApp({ onExit }) {
             onCancel={handlePromotionCancel}
           />
         )}
-        {gameResult && (
+        {gameResult && !resultShown && <ResultBeat text={resultLine(gameResult)} outcome={gameResult.winner ? 'win' : 'draw'} onSkip={skipBeat} />}
+        {resultShown && gameResult && (
           <ResultModal
             title={gameResult.type === 'draw' || gameResult.type === 'stalemate' ? t('summary.drawTitle') : t('sandbox.wins', { side: t(gameResult.winner === 'white' ? 'common.white' : 'common.black') })}
             reason={resultLine(gameResult)}

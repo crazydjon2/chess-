@@ -5,7 +5,8 @@ import GameView from './rendering/GameView'
 import Lobby from './rendering/Lobby'
 import RecruitPhase from './rendering/RecruitPhase'
 import RoundSummary, { resultLine } from './rendering/RoundSummary'
-import ResultModal from './rendering/match/ResultModal'
+import ResultModal, { ResultBeat, resultBeat, useRevealAfter } from './rendering/match/ResultModal'
+import { BoardIntroKey } from './rendering/board/boardIntro'
 import { DiscordNudge } from './rendering/ui/Discord'
 import { SettingsButton } from './rendering/Settings'
 import { IconFlag, IconExit } from './rendering/ui/Icons'
@@ -135,12 +136,16 @@ export default function OnlineApp({ onExit }) {
   // final round never shows a RoundSummary — it goes straight to the
   // match-over screen — so that ending is covered here instead.) Keyed on
   // phase so it fires exactly on the transition into match_over.
+  // The result waits a beat when the round ended on the board (the last
+  // capture plays out first); the jingle comes with it.
+  const isMatchOver = match?.phase === 'match_over'
+  const [resultShown, skipBeat] = useRevealAfter(isMatchOver, resultBeat(match?.lastRoundResult))
   useEffect(() => {
-    if (match?.phase !== 'match_over' || !room?.color) return
+    if (!isMatchOver || !room?.color) return
     const opp = room.color === 'white' ? 'black' : 'white'
     play(match.scores[room.color] > match.scores[opp] ? 'win' : 'lose')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match?.phase])
+  }, [isMatchOver])
 
   function handleNicknameChange(name) {
     setNickname(name)
@@ -216,15 +221,15 @@ export default function OnlineApp({ onExit }) {
       // still in flight) — both players see the same explosion, at the
       // same square, the moment it lands.
       if (meteorStrikes && meteorStrikes.length > 0) {
-        setMeteorStrikeAnim({ strikes: meteorStrikes, ts: Date.now() })
-        setTimeout(() => setMeteorStrikeAnim(null), 900)
+        { const ts = Date.now(); setMeteorStrikeAnim({ strikes: meteorStrikes, ts })
+        setTimeout(() => setMeteorStrikeAnim(a => (a?.ts === ts ? null : a)), 3000) }
       }
       // Mine impacts are never secret either (unlike the square while still
       // armed) — both players see the same reveal, at the same square, the
       // instant it's stepped on.
       if (mineStrike) {
-        setMineStrikeAnim({ strike: mineStrike, ts: Date.now() })
-        setTimeout(() => setMineStrikeAnim(null), 900)
+        { const ts = Date.now(); setMineStrikeAnim({ strike: mineStrike, ts })
+        setTimeout(() => setMineStrikeAnim(a => (a?.ts === ts ? null : a)), 3300) }
       }
       setPhase('match')
     })
@@ -601,6 +606,8 @@ export default function OnlineApp({ onExit }) {
   // Recruit, battle and the round summary share one page (same layout, the
   // board stays put); only a new round fades in as a fresh page.
   const gamePageKey = `game-${match.round}`
+  // the board builds itself once per round (recruit → battle → result keep it)
+  const introKey = `${room.code}:${match.round}`
 
   // Daily: leaving keeps a started attempt's room a while; recruit costs nothing.
   const dailyAttempt = match.daily ? attemptNo(dailyLog, match.phase) : null
@@ -640,6 +647,7 @@ export default function OnlineApp({ onExit }) {
       <>
         {toast}
         <PageTransition pageKey={`game-${match.previousRound}`}>
+          <BoardIntroKey.Provider value={`${room.code}:${match.previousRound}`}>
           <RoundSummary
             match={match}
             // Colors swap every round — during the round that just ended,
@@ -649,6 +657,7 @@ export default function OnlineApp({ onExit }) {
             onContinue={() => getSocket().emit('summary_continue')}
             onExit={() => setLeaveConfirm(true)}
           />
+          </BoardIntroKey.Provider>
         </PageTransition>
         {leaveModal}{oppLeftModal}
       </>
@@ -679,6 +688,7 @@ export default function OnlineApp({ onExit }) {
       <>
         {toast}
         <PageTransition pageKey={gamePageKey}>
+          <BoardIntroKey.Provider value={introKey}>
           <RecruitPhase
             match={match}
             myColor={myColor}
@@ -691,6 +701,7 @@ export default function OnlineApp({ onExit }) {
             nameOverrides={dailyNames}
             badge={match.daily && <DailyBadge spec={match.daily} phase="draft" log={dailyLog} onClick={() => setDailyRulesOpen(true)} />}
           />
+          </BoardIntroKey.Provider>
         </PageTransition>
         {leaveModal}{oppLeftModal}{dailyRules}
       </>
@@ -761,6 +772,7 @@ export default function OnlineApp({ onExit }) {
     <>
       {toast}
       <PageTransition pageKey={gamePageKey}>
+        <BoardIntroKey.Provider value={introKey}>
         <GameView
           round={match.daily ? null : match.round}
           boardPattern={match.boardPattern}
@@ -849,7 +861,14 @@ export default function OnlineApp({ onExit }) {
               onCancel={() => setSurrenderConfirm(false)}
             />
           )}
-          {matchOver && match.daily && match.dailyResult && (
+          {matchOver && !resultShown && (
+            <ResultBeat
+              text={match.daily ? dailyLossLine(match.lastRoundResult, myColor) : resultLine(match.lastRoundResult)}
+              outcome={outcome}
+              onSkip={skipBeat}
+            />
+          )}
+          {resultShown && match.daily && match.dailyResult && (
             <DailyResult
               // a fresh fetch of the leaderboard for every finished attempt
               key={room.code + ':' + (match.daily.id) + ':' + (gameState.moveHistory?.length ?? 0) + ':' + (match.lastRoundResult?.type ?? '')}
@@ -860,7 +879,7 @@ export default function OnlineApp({ onExit }) {
               onMenu={handleLeave}
             />
           )}
-          {matchOver && !match.daily && (
+          {resultShown && !match.daily && (
             <ResultModal
               title={t(outcome === 'win' ? 'online.victory' : outcome === 'loss' ? 'online.defeat' : 'summary.drawTitle')}
               reason={resultLine(match.lastRoundResult)}
@@ -882,6 +901,7 @@ export default function OnlineApp({ onExit }) {
             />
           )}
         </GameView>
+        </BoardIntroKey.Provider>
       </PageTransition>
       {leaveModal}{dailyRules}
     </>

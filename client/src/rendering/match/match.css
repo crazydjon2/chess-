@@ -530,7 +530,10 @@
 .rs-dots { display: flex; gap: 5px; }
 .rs-dots i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--c-text-dim); }
 .rs-dots i.on { background: var(--c-accent); box-shadow: none; }
-.rs-next { position: relative; overflow: hidden; }
+.rs-next { position: relative; }
+/* the bar is clipped by its own track, not by the button: a clipping button
+   would also clip the hover strip under it (see interactions.css) */
+.rs-next-track { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .rs-next-bar {
   position: absolute;
   left: 0;
@@ -758,12 +761,9 @@
 @media (prefers-reduced-motion: reduce) { .mx-pulse { animation: none; } }
 
 /* ── Recruit → battle ───────────────────────────────────────────────── */
-/* The board stays put; everything around it softly swaps its content. */
-.mx-screen.intro .mx-opp, .mx-screen.intro .mx-me, .mx-screen.intro .mx-log,
-.mx-screen.intro .mx-right, .mx-screen.intro .mx-tray, .mx-screen.intro .mx-actions, .mx-screen.intro .mx-pill {
-  animation: mx-soft-in 0.5s var(--ease-out) both;
-}
-@keyframes mx-soft-in { from { opacity: 0; } to { opacity: 1; } }
+/* Seamless: the screen is rebuilt for the battle, but the board and the
+   panels around it never fade out or replay their entrances (a fade from 0
+   read as the whole screen blinking) — only the "Бой!" splash plays. */
 .bt-intro {
   position: absolute;
   inset: 0;
@@ -848,7 +848,6 @@
   .mx-tray { border-radius: 14px; }
   .mx-hint { padding: 6px 12px; font-size: 13px; border-radius: 10px; }
   .mx-tray-strip { min-height: 86px; }
-  .mx-screen .bd-frame { box-shadow: 0 4px 0 var(--board-frame-depth1), 0 8px 0 var(--board-frame-depth2), inset 0 2px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 2px var(--board-frame-rim); border-radius: 14px; }
 }
 
 /* Phones: header never squeezes the exit button; the title clips first,
@@ -872,3 +871,34 @@
   .mx-title-sub { display: none; }
   .mx-title-row .ui-badge-round { display: none; }
 }
+
+/* ── The beat before the result: the reason pops just above the board at
+   once (placed by ResultBeat; the board stays clear so the last move reads),
+   a tap anywhere skips to the result card. ── */
+.rs-beat { position: fixed; inset: 0; z-index: 150; cursor: pointer; }
+.rs-beat-tag {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  translate: -50% 0;
+  padding: 12px 22px;
+  border-radius: 16px;
+  background: var(--c-panel);
+  box-shadow: 0 5px 0 var(--c-panel-depth), 0 14px 32px rgba(0, 0, 0, 0.4);
+  font-family: var(--f-display);
+  font-size: clamp(18px, 2.6vw, 24px);
+  line-height: 1.15;
+  text-align: center;
+  color: var(--c-accent);
+  animation: rs-beat-pop 0.4s var(--ease-pop) 0.15s both;
+}
+.rs-beat-tag.loss { color: var(--c-danger); }
+.rs-beat-tag.draw { color: var(--c-text); }
+/* the result card's buttons arm a moment after it appears: a player still
+   tapping the board (or tapping through the beat) can't hit "exit" by accident */
+.rs-card .ui-btn { animation: rs-arm 0.4s step-end both; }
+@keyframes rs-arm { from { pointer-events: none; } to { pointer-events: auto; } }
+@keyframes rs-beat-pop { from { opacity: 0; transform: scale(0.6) translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rs-beat-tag { animation: none; } }

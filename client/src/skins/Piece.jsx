@@ -1,11 +1,13 @@
 // The two skin-aware visuals everything else uses.
+import { memo } from 'react'
 import { useSkins } from './SkinContext'
 import { getPieceSkin } from './pieces/index.jsx'
 import { getCardArt } from './cards/index.jsx'
 
 // <Piece type color size /> — skin art in a square box of `size` px (or
 // sized by the parent via className when size is omitted).
-export function Piece({ type, color, size, className = '', center = false, thin = false, style, skin }) {
+// memoised: boards re-render often (hover, clocks) while most pieces stay put
+export const Piece = memo(function Piece({ type, color, size, className = '', center = false, thin = false, style, skin }) {
   const { pieceSkin } = useSkins()
   const s = getPieceSkin(skin ?? pieceSkin)
   const box = size != null ? { width: size, height: size, ...style } : style
@@ -14,7 +16,7 @@ export function Piece({ type, color, size, className = '', center = false, thin 
       {s.render({ type, color })}
     </span>
   )
-}
+})
 
 export function usePieceScale() {
   const { pieceSkin } = useSkins()

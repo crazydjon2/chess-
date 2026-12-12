@@ -7,7 +7,7 @@ import { SkinProvider } from './skins/SkinContext'
 import { applyTheme, savedThemeId } from './theme/themes'
 import { installInteractions } from './theme/interactions'
 import { trackVisit } from './analytics'
-import { getLang } from './i18n'
+import { getLang, langReady } from './i18n'
 
 applyTheme(savedThemeId())
 installInteractions()
@@ -20,10 +20,12 @@ trackVisit(getLang())
 // first frames and the card entrances visibly stuttered. Production
 // builds never ran the doubles anyway, so this only changes (improves)
 // how dev feels.
-createRoot(document.getElementById('root')).render(
+// the first render waits for the language file (one small fetch) so the UI
+// never flashes in the fallback language
+langReady.then(() => createRoot(document.getElementById('root')).render(
   <BrowserRouter>
     <SkinProvider>
       <App />
     </SkinProvider>
   </BrowserRouter>,
-)
+))
