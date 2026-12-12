@@ -349,15 +349,14 @@
 .rt-list { flex: 1; min-height: 80px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
 .rt-list-none { padding: 14px; text-align: center; color: var(--c-text-dim); font-size: 13px; font-weight: 600; }
 .rt-row {
-  display: grid; grid-template-columns: 30px 34px minmax(0, 1fr) 96px 190px 52px; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: 30px 34px minmax(0, 1fr) 96px 52px; align-items: center; gap: 10px;
   min-height: 46px; padding: 0 12px; border-radius: 12px; flex-shrink: 0;
 }
 .rt-list .rt-row:nth-child(odd) { background: color-mix(in srgb, var(--c-inset) 70%, transparent); }
-.rt.phone .rt-row, .rt-row:has(> :nth-child(5):last-child) { grid-template-columns: 26px 30px minmax(0, 1fr) auto 42px; }
+.rt.phone .rt-row { grid-template-columns: 26px 30px minmax(0, 1fr) auto 42px; }
 .rt-row.me { box-shadow: inset 0 0 0 2px var(--c-accent); background: var(--c-inset) !important; }
 .rt-th { min-height: 24px; font-size: 12px; font-weight: 700; color: var(--c-text-dim); }
 .rt-name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rt-facts { display: flex; }
 .rt-score { font-family: var(--f-display); font-size: 17px; text-align: right; }
 .rt-pin { flex-shrink: 0; border-top: 2px dashed var(--c-edge); padding-top: 8px; }
 .rt-pin-none { min-height: 44px; display: flex; align-items: center; justify-content: center; color: var(--c-text-dim); font-size: 14px; font-weight: 700; }

@@ -6,9 +6,8 @@ import { t } from '../../i18n'
 import Overlay from '../ui/Overlay'
 import { IconBack, IconForward, IconDown, IconClose } from '../ui/Icons'
 import { MiniBoard, DayConditions, DailyRulesModal, dayLabel } from '../daily/Daily'
-import { Attempts, Avatar, Medal, ScoreFacts } from '../daily/DailyBits'
-import { useDailyData, scoreParts } from '../daily/dailyApi'
-import { dailyEnemy } from '../../game/daily'
+import { Attempts, Avatar, Medal } from '../daily/DailyBits'
+import { useDailyData } from '../daily/dailyApi'
 import { track } from '../../analytics'
 import { dayState, useViewport } from './homeUtil'
 import { PlayButton } from './DailyTab'
@@ -38,7 +37,7 @@ function DayList({ history, today, day, onPick, className = '' }) {
   )
 }
 
-function PodiumBig({ top, spec, compact }) {
+function PodiumBig({ top, compact }) {
   const order = [1, 0, 2]
   return (
     <div className={`rt-pod${compact ? ' compact' : ''}`}>
@@ -52,7 +51,6 @@ function PodiumBig({ top, spec, compact }) {
             <b className="rt-pod-name">{r.name || t('daily.anon')}</b>
             <b className="rt-pod-score">{r.score}</b>
             <Attempts log={r.log} size="sm" live={false} />
-            {!compact && <ScoreFacts parts={scoreParts(spec, r)} enemy={dailyEnemy(spec)} showTaken={!!spec.capturePoints} size={12} />}
           </div>
         )
       })}
@@ -60,14 +58,13 @@ function PodiumBig({ top, spec, compact }) {
   )
 }
 
-function TRow({ r, spec, compact, me, name }) {
+function TRow({ r, compact, me, name }) {
   return (
     <div className={`rt-row${me ? ' me' : ''}`}>
       <span className="dl-rk">{r.rank}</span>
       <Avatar name={r.name} size={compact ? 26 : 30} />
       <span className="rt-name">{name ?? (r.name || t('daily.anon'))}</span>
       <Attempts log={r.log} size="sm" live={false} />
-      {!compact && <span className="rt-facts"><ScoreFacts parts={scoreParts(spec, r)} enemy={dailyEnemy(spec)} showTaken={!!spec.capturePoints} size={12} /></span>}
       <b className="rt-score">{r.score ?? r.best}</b>
     </div>
   )
@@ -75,7 +72,6 @@ function TRow({ r, spec, compact, me, name }) {
 
 function Table({ data, compact, onPlay, isToday }) {
   const b = data.board
-  const spec = data.spec
   const me = b.me
   const rest = b.top.slice(3)
   const myName = me ? `${t('daily.you')}${me.name ? ` · ${me.name}` : ''}` : null
@@ -91,20 +87,20 @@ function Table({ data, compact, onPlay, isToday }) {
   }
   return (
     <>
-      <PodiumBig top={b.top} spec={spec} compact={compact} />
+      <PodiumBig top={b.top} compact={compact} />
       <div className="rt-table">
         {!compact && (
           <div className="rt-row rt-th">
-            <span>#</span><span /><span>{t('daily.colPlayer')}</span><span>{t('daily.colAttempts')}</span><span className="rt-facts">{t('daily.colParts')}</span><span className="rt-score">{t('daily.colPoints')}</span>
+            <span>#</span><span /><span>{t('daily.colPlayer')}</span><span>{t('daily.colAttempts')}</span><span className="rt-score">{t('daily.colPoints')}</span>
           </div>
         )}
         <div className="rt-list ui-scroll">
-          {rest.map(r => <TRow key={r.rank} r={r} spec={spec} compact={compact} me={r.me} name={r.me ? myName : undefined} />)}
+          {rest.map(r => <TRow key={r.rank} r={r} compact={compact} me={r.me} name={r.me ? myName : undefined} />)}
           {rest.length === 0 && <div className="rt-list-none">{t('daily.onlyPodium')}</div>}
         </div>
         <div className="rt-pin">
           {me?.rank ? (
-            <TRow r={{ ...me, score: me.best }} spec={spec} compact={compact} me name={myName} />
+            <TRow r={{ ...me, score: me.best }} compact={compact} me name={myName} />
           ) : (
             <div className="rt-pin-none">{t(me?.log ? (isToday ? 'daily.notClearedYet' : 'daily.dayFailed') : isToday ? 'daily.notPlayed' : 'daily.notPlayedDay')}</div>
           )}
