@@ -10,7 +10,7 @@ export function dailyMeta(number) {
     description: 'One enemy army, the same for everyone. Beat it with fewer coins and moves — new challenge every day.',
     url: `${SITE}/daily`,
     image: `${SITE}/og-daily.png`,
-    alt: 'Today’s enemy army stands on the board — a lone white king, empty slots to recruit, a #1 trophy.',
+    alt: 'Today’s board is up: a tilted chess board with a hidden card, Rooky the rook asks: your move?',
   }
 }
 
