@@ -74,3 +74,28 @@ export function scoreParts(spec, { spent, moves, taken }) {
 export function attemptEmoji(log, max = 5) {
   return [...(log ?? '').padEnd(max, '.')].slice(0, max).map(c => (c === 'w' ? '🟩' : c === 'x' ? '🟥' : '⬛')).join('')
 }
+
+// "Beat my score" links land on /daily?d=<n>&c=<code>: remember whose result
+// it was for this tab (the address changes once the game starts).
+const CHALLENGE_KEY = 'dailyChallenge'
+try {
+  const q = new URLSearchParams(location.search)
+  if (q.get('c') && q.get('d')) sessionStorage.setItem(CHALLENGE_KEY, JSON.stringify({ d: Number(q.get('d')), c: q.get('c') }))
+} catch { /* no storage: no challenge line */ }
+
+// The challenger for day #number ({ name, best, log }), unless it's me.
+export function useChallenge(number, myCode) {
+  const [ch, setCh] = useState(null)
+  useEffect(() => {
+    let saved = null
+    try { saved = JSON.parse(sessionStorage.getItem(CHALLENGE_KEY) || 'null') } catch { /* ignore */ }
+    if (!number || !saved || saved.d !== number) return
+    let alive = true
+    fetch(`${API_BASE}/api/daily/challenge?d=${number}&c=${encodeURIComponent(saved.c)}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (alive && d) setCh({ ...d, code: saved.c }) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [number])
+  return ch && ch.code !== myCode ? ch : null
+}

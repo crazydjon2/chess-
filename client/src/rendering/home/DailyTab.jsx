@@ -118,7 +118,7 @@ export function PlayButton({ st, onPlay, className = '' }) {
 function YourDay({ data, onPlay, layout }) {
   const st = dayState(data)
   const b = data.board
-  const share = { number: b.number, log: st.log, best: st.best, rank: st.rank, finishers: b.finishers, streak: b.streak }
+  const share = { number: b.number, log: st.log, best: st.best, rank: st.rank, finishers: b.finishers, streak: b.streak, code: b.me?.code }
   const place = st.rank ? t(layout === 'tab' ? 'daily.placeOfShort' : 'daily.placeOf', { rank: st.rank, n: b.finishers }) : null
 
   if (st.kind === 'done') {

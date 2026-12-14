@@ -321,3 +321,9 @@
 .dl-facts .dl-ico { display: inline-block; }
 .dl-tok .dl-ico { width: 84%; height: 84%; }
 .dl-formula:not(.bare) .dl-tok { --k: 28px; }
+
+/* "Kirill: 140 pts. Beat it!" — the friend whose share link brought me here */
+.dl-vs { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 4px; padding: 8px 14px; border-radius: 12px;
+  background: color-mix(in srgb, var(--c-accent) 16%, transparent); border: 2px solid color-mix(in srgb, var(--c-accent) 55%, transparent);
+  font-weight: 700; font-size: 15px; text-align: center; }
+.dl-vs.won { background: color-mix(in srgb, #6CC46B 18%, transparent); border-color: color-mix(in srgb, #6CC46B 60%, transparent); }

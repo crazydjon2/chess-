@@ -1,0 +1,163 @@
+{
+  "size": [
+    1200,
+    630
+  ],
+  "slots": {
+    "score": {
+      "x": 60,
+      "y": 231,
+      "w": 600,
+      "h": 118
+    },
+    "tiles": {
+      "x": 60,
+      "y": 373,
+      "w": 230,
+      "h": 46
+    },
+    "day": {
+      "x": 308,
+      "y": 373,
+      "w": 160,
+      "h": 46
+    }
+  },
+  "glyphs": {
+    "big:0": {
+      "file": "big-0.png",
+      "w": 93,
+      "h": 122
+    },
+    "big:1": {
+      "file": "big-1.png",
+      "w": 93,
+      "h": 122
+    },
+    "big:2": {
+      "file": "big-2.png",
+      "w": 93,
+      "h": 122
+    },
+    "big:3": {
+      "file": "big-3.png",
+      "w": 93,
+      "h": 122
+    },
+    "big:4": {
+      "file": "big-4.png",
+      "w": 93,
+      "h": 122
+    },
+    "big:5": {
+      "file": "big-5.png",
+      "w": 93,
+      "h": 122
+    },
+    "big:6": {
+      "file": "big-6.png",
+      "w": 93,
+      "h": 122
+    },
+    "big:7": {
+      "file": "big-7.png",
+      "w": 93,
+      "h": 122
+    },
+    "big:8": {
+      "file": "big-8.png",
+      "w": 93,
+      "h": 122
+    },
+    "big:9": {
+      "file": "big-9.png",
+      "w": 93,
+      "h": 122
+    },
+    "big:X": {
+      "file": "big-X.png",
+      "w": 105,
+      "h": 122
+    },
+    "big:/": {
+      "file": "big-slash.png",
+      "w": 61,
+      "h": 122
+    },
+    "small:#": {
+      "file": "small-hash.png",
+      "w": 41,
+      "h": 122
+    },
+    "small:0": {
+      "file": "small-0.png",
+      "w": 39,
+      "h": 122
+    },
+    "small:1": {
+      "file": "small-1.png",
+      "w": 39,
+      "h": 122
+    },
+    "small:2": {
+      "file": "small-2.png",
+      "w": 39,
+      "h": 122
+    },
+    "small:3": {
+      "file": "small-3.png",
+      "w": 39,
+      "h": 122
+    },
+    "small:4": {
+      "file": "small-4.png",
+      "w": 39,
+      "h": 122
+    },
+    "small:5": {
+      "file": "small-5.png",
+      "w": 39,
+      "h": 122
+    },
+    "small:6": {
+      "file": "small-6.png",
+      "w": 39,
+      "h": 122
+    },
+    "small:7": {
+      "file": "small-7.png",
+      "w": 39,
+      "h": 122
+    },
+    "small:8": {
+      "file": "small-8.png",
+      "w": 39,
+      "h": 122
+    },
+    "small:9": {
+      "file": "small-9.png",
+      "w": 39,
+      "h": 122
+    },
+    "word:pts": {
+      "file": "word-pts.png",
+      "w": 87,
+      "h": 122
+    },
+    "tile:w": {
+      "file": "tile-w.png",
+      "w": 40,
+      "h": 122
+    },
+    "tile:x": {
+      "file": "tile-x.png",
+      "w": 40,
+      "h": 122
+    },
+    "tile:e": {
+      "file": "tile-e.png",
+      "w": 40,
+      "h": 122
+    }
+  }
+}

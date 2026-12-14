@@ -138,7 +138,7 @@ async function shareText(text) {
 // The share text for day #number, Wordle-style: the attempt row, my best and
 // place if I have them, else an invite. The day number goes into the link so
 // every day is a new URL for messengers — they cache link previews per URL.
-export function shareLines({ number, log, best, rank, finishers, streak }) {
+export function shareLines({ number, log, best, rank, finishers, streak, code }) {
   // Wordle-style "k/5": the attempt that first won, else X.
   const first = (log ?? '').indexOf('w')
   const tries = log ? ` ${first >= 0 ? first + 1 : 'X'}/5` : ''
@@ -148,7 +148,19 @@ export function shareLines({ number, log, best, rank, finishers, streak }) {
     ? t('daily.shareScore', { score: best, rank, n: finishers })
     : log ? t('daily.shareNotYet') : t('daily.shareInvite2')
   const fire = streak > 1 ? ` · 🔥${streak}` : ''
-  return [head, row, `${tail}${fire}`, `${SHORT_URL}/${number}`].filter(Boolean).join('\n')
+  // with a result, the link carries my code: its preview shows my score
+  const link = `${SHORT_URL}/${number}${log && code ? `/${code}` : ''}`
+  return [head, row, `${tail}${fire}`, link].filter(Boolean).join('\n')
+}
+
+// "Kirill: 140 pts. Beat it!" — the friend whose link brought me here.
+export function ChallengeLine({ ch, score = null }) {
+  if (!ch) return null
+  const name = ch.name || t('daily.aFriend')
+  const beaten = score != null && (ch.best == null || score > ch.best)
+  const text = beaten ? t('daily.vsBeaten', { name, score: ch.best ?? '—' })
+    : ch.best != null ? t('daily.vsScore', { name, score: ch.best }) : t('daily.vsNoWin', { name })
+  return <div className={`dl-vs${beaten ? ' won' : ''}`} data-testid="daily-vs"><span aria-hidden="true">{beaten ? '🏆' : '🎯'}</span>{text}</div>
 }
 
 export function ShareButton({ info, where, className = 'ui-btn', label, icon = true, iconOnly = false }) {

@@ -14,6 +14,22 @@ export function dailyMeta(number) {
   }
 }
 
+// A "beat my score" link: the player's own result in the preview.
+export function challengeMeta({ number, name, best, log }, code) {
+  const who = name || 'A friend'
+  const title = best != null
+    ? `${who} scored ${best} on Mischess #${number}. Can you beat it?`
+    : `${who} couldn't crack Mischess #${number} in ${log.length} ${log.length === 1 ? 'try' : 'tries'}. Can you?`
+  return {
+    title,
+    description: 'A daily chess puzzle where cards bend the rules. Same board for everyone, 5 tries. Free, in your browser.',
+    url: `${SITE}/d/${number}/${code}`,
+    canonical: `${SITE}/daily`, // one indexed page, however many share links
+    image: `${SITE}/og/c/${number}/${code}.png`,
+    alt: best != null ? `${who}: ${best} points on Mischess daily #${number}` : `${who} on Mischess daily #${number}`,
+  }
+}
+
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
 // Swap the preview tags in index.html; anything missing is left as is.
@@ -25,7 +41,7 @@ export function withMeta(html, m) {
   html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(m.title)}</title>`)
   set('name', 'description', m.description)
   set('property', 'og:url', m.url)
-  html = html.replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/, `$1${esc(m.url)}$2`)
+  html = html.replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/, `$1${esc(m.canonical ?? m.url)}$2`)
   set('property', 'og:title', m.title)
   set('property', 'og:description', m.description)
   set('property', 'og:image', m.image)

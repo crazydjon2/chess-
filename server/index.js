@@ -18,7 +18,9 @@ import {
 import { createBotRoom, createDailyRoom, onRoomUpdate } from './bot.js'
 import { createDailyService } from './daily/service.js'
 import { dayKey, dayNumber, msToNextDay, DAILY_EPOCH, dailyPlayer } from '../client/src/game/daily.js'
-import { dailyMeta, withMeta } from './ogMeta.js'
+import { dailyMeta, challengeMeta, withMeta } from './ogMeta.js'
+import { challengeCard } from './ogImage.js'
+import { dayPage, daysPage, sitemap } from './dayPages.js'
 import { readFileSync } from 'fs'
 import { openStatsDb, createRoundRecorder, DEFAULT_DB, BALANCE_VERSION } from './stats.js'
 import { createAnalytics, rateLimiter, isVid } from './analytics.js'
@@ -114,6 +116,40 @@ mountAdmin(app, () => statsDb)
 // 1000 followers): mischess.com/tt → tagged as source 'tiktok' in analytics.
 const SHORT_SOURCES = { tt: 'tiktok' }
 // Short share link: /d/<day number> → today's daily, tagged as a share.
+// Crawlable day pages (server/dayPages.js): /day/<n>, /days, /sitemap.xml.
+function dayInfo(key, today) {
+  const spec = key === today ? daily.today() : daily.getSpec(key)
+  if (!spec) return null
+  const b = daily.board(key, null, { today, top: 1 })
+  return { key, number: dayNumber(key), spec, players: b.players, finishers: b.finishers, best: b.top[0]?.score ?? null, today }
+}
+function pastDays(today) {
+  const out = []
+  for (let n = dayNumber(today); n >= 1; n--) { const key = keyOfNumber(n); if (key) out.push({ key, number: n }) }
+  return out
+}
+app.get('/day/:n', (req, res) => {
+  const today = dayKey()
+  const key = keyOfNumber(req.params.n)
+  const info = key && key <= today ? dayInfo(key, today) : null
+  if (!info) return res.redirect(302, '/days') // future or unknown day
+  res.type('html').set('Cache-Control', 'public, max-age=600').send(dayPage(info))
+})
+app.get('/days', (_req, res) => {
+  const today = dayKey()
+  const days = pastDays(today).map(d => dayInfo(d.key, today)).filter(Boolean)
+  res.type('html').set('Cache-Control', 'public, max-age=600').send(daysPage(days))
+})
+app.get('/sitemap.xml', (_req, res) => {
+  res.type('application/xml').send(sitemap(pastDays(dayKey()).map(d => d.number).reverse()))
+})
+
+// /d/<n>/<code>: the same, plus whose result the link shows ("beat my score").
+app.get('/d/:n/:code', (req, res) => {
+  const n = /^\d{1,5}$/.test(req.params.n) ? req.params.n : ''
+  const c = /^[\w-]{8}$/.test(req.params.code) ? req.params.code : ''
+  res.redirect(302, `/daily?${n ? `d=${n}&` : ''}${c ? `c=${c}&` : ''}utm_source=daily_share`)
+})
 app.get('/d/:n', (req, res) => {
   const n = /^\d{1,5}$/.test(req.params.n) ? req.params.n : ''
   res.redirect(302, `/daily?${n ? `d=${n}&` : ''}utm_source=daily_share`)
@@ -135,9 +171,27 @@ app.post('/api/e', textBody('4kb'), (req, res) => {
   res.status(204).end()
 })
 
+const dailyLimit = rateLimiter(120, 60_000)
+// Day number (#1 = DAILY_EPOCH) → its date key, or null for nonsense.
+function keyOfNumber(n) {
+  const num = Number(n)
+  if (!Number.isInteger(num) || num < 1 || num > 100000) return null
+  return new Date(Date.parse(DAILY_EPOCH) + (num - 1) * 86400000).toISOString().slice(0, 10)
+}
+// A share link's player: { number, name, best, log } or null.
+function challengeOf(n, code) {
+  const key = keyOfNumber(n)
+  return key && key <= dayKey() ? daily.challenge(key, code) : null
+}
+
+app.get('/api/daily/challenge', (req, res) => {
+  if (!dailyLimit(req.ip)) return res.status(429).json({ error: 'err.tooMany' })
+  const ch = challengeOf(req.query.d, req.query.c)
+  res.status(ch ? 200 : 404).json(ch ?? { error: 'err.notFound' })
+})
+
 // Today's challenge for the main menu and the result screen: the day
 // (null while it's still being built), the leaderboard, your best and streak.
-const dailyLimit = rateLimiter(120, 60_000)
 app.get('/api/daily', (req, res) => {
   if (!dailyLimit(req.ip)) return res.status(429).json({ error: 'err.tooMany' })
   const vid = isVid(req.query.vid) ? req.query.vid : null
@@ -180,9 +234,25 @@ app.use(compressedStatic(CLIENT_DIST))
 app.use(express.static(CLIENT_DIST, { cacheControl: false }))
 // /daily gets its own link preview (the challenge card + today's number).
 let indexHtml = null
-app.get('/daily', (_req, res, next) => {
+app.get('/daily', (req, res, next) => {
   try { indexHtml ??= readFileSync(path.join(CLIENT_DIST, 'index.html'), 'utf8') } catch { return next() }
-  res.type('html').send(withMeta(indexHtml, dailyMeta(dayNumber(dayKey()))))
+  // a "beat my score" link: that player's card instead of the day's
+  const ch = req.query.c ? challengeOf(req.query.d, req.query.c) : null
+  res.type('html').send(withMeta(indexHtml, ch ? challengeMeta(ch, req.query.c) : dailyMeta(dayNumber(dayKey()))))
+})
+// The "beat my score" card image (server/ogImage.js), cached per result.
+const cardCache = new Map()
+app.get('/og/c/:n/:code.png', (req, res) => {
+  const ch = challengeOf(req.params.n, req.params.code)
+  if (!ch) return res.redirect(302, '/og-daily.png')
+  const key = `${ch.number}:${req.params.code}:${ch.best}:${ch.log}`
+  let png = cardCache.get(key)
+  if (!png) {
+    try { png = challengeCard(ch) } catch (e) { console.error('[og] card failed', e); return res.redirect(302, '/og-daily.png') }
+    cardCache.set(key, png)
+    if (cardCache.size > 300) cardCache.delete(cardCache.keys().next().value)
+  }
+  res.type('png').set('Cache-Control', 'public, max-age=600').send(png)
 })
 // a missing hashed asset (an old tab after a deploy) is a plain 404, never
 // the SPA page cached for a year under that name

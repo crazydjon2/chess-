@@ -11,8 +11,8 @@ import { Piece, CardIcon } from '../../skins/Piece'
 import { CARD_DEFS } from '../../game/cards'
 import { boardName } from '../../game/boardPatterns'
 import { playerMoves, dailyPoints, takenValue, dailyPlayer, dailyEnemy, SPEED_PAR } from '../../game/daily'
-import { fetchDaily } from './dailyApi'
-import { Attempts, ScoreFacts, ShareButton, IconStopwatch, IconCoin, IconSword, MAX_ATTEMPTS } from './DailyBits'
+import { fetchDaily, useChallenge } from './dailyApi'
+import { Attempts, ScoreFacts, ShareButton, ChallengeLine, IconStopwatch, IconCoin, IconSword, MAX_ATTEMPTS } from './DailyBits'
 import { scoreParts } from './dailyApi'
 import './Daily.css'
 
@@ -259,6 +259,8 @@ function useEscape(onClose) {
 // entry ("Начать"); on the home screen it's the phone's "Подробно" sheet.
 export function DailyRulesModal({ spec, onClose, startLabel, board = true }) {
   useEscape(onClose)
+  // came by a friend's "beat my score" link: say whose score (in-game entry only)
+  const ch = useChallenge(startLabel !== null ? spec.number : null)
   const narrow = typeof window !== 'undefined' && window.innerWidth < 600
   const cell = Math.floor((narrow ? Math.min(window.innerWidth - 60, 300) : 260) / Math.max(spec.board.cols, spec.board.rows))
   return (
@@ -274,6 +276,7 @@ export function DailyRulesModal({ spec, onClose, startLabel, board = true }) {
             <ScoreRules spec={spec} />
           </div>
         </div>
+        <ChallengeLine ch={ch} />
         {startLabel !== null && <button className="ui-btn primary big" onClick={onClose} data-testid="daily-start">{startLabel ?? t('daily.start')}</button>}
       </div>
     </Overlay>
@@ -381,7 +384,8 @@ export function DailyResult({ spec, result, reason, onAgain, onMenu }) {
   const last = b && left <= 0
   const parts = won ? scoreParts(spec, result) : null
   const place = me?.rank ? t('daily.placeOf', { rank: me.rank, n: b.finishers }) : null
-  const share = b && { number: spec.number, log, best: me?.best, rank: me?.rank, finishers: b.finishers, streak: b.streak }
+  const share = b && { number: spec.number, log, best: me?.best, rank: me?.rank, finishers: b.finishers, streak: b.streak, code: me?.code }
+  const ch = useChallenge(spec.number, me?.code)
 
   let right = null
   if (b) {
@@ -407,6 +411,7 @@ export function DailyResult({ spec, result, reason, onAgain, onMenu }) {
           <h2 className="dl-result-title">{reason || t('daily.lost')}</h2>
         )}
         {parts && <ScoreFacts parts={parts} enemy={dailyEnemy(spec)} showTaken={!!spec.capturePoints} size={16} className="dl-result-facts" />}
+        <ChallengeLine ch={ch} score={me?.best ?? null} />
         <div className="dl-attline">
           <Attempts log={log} size="lg" live={false} />
           <span className="dl-attline-r">{right}</span>

@@ -6,6 +6,7 @@
 // is stored and never rebuilt once it has started — everyone plays the same day even
 // across deploys. Without a DB (STATS=off) everything lives in memory.
 import { Worker } from 'worker_threads'
+import { createHash } from 'crypto'
 import { dayKey, dayNumber, DAILY_EPOCH } from '../../client/src/game/daily.js'
 import { GENERATOR_VERSION } from './generate.js'
 
@@ -92,6 +93,12 @@ function sqlStore(db) {
     daysWon: vid => q.daysWon.all(vid).map(r => r.day),
     byVid: vid => q.byVid.all(vid),
   }
+}
+
+// A player's public id in share links (/d/<n>/<code>): a short hash of the
+// visitor id, so the link never carries the id itself.
+export function challengeCode(vid) {
+  return createHash('sha256').update(`mischess:${vid}`).digest('base64url').slice(0, 8)
 }
 
 // Consecutive days won, ending today (or yesterday — today's not over).
@@ -324,10 +331,18 @@ export function createDailyService({ db = null, build = null, log = console.log,
       players: rows.length,
       finishers: ranked.length,
       top: ranked.slice(0, top).map(entry),
-      me: mine ? { ...(rank ? entry(mine, rank - 1) : {}), best: mine.best, spent: mine.spent, moves: mine.moves, taken: mine.taken ?? null, attempts: attemptLog(mine).length, wins: mine.wins, log: attemptLog(mine), rank } : null,
+      me: mine ? { ...(rank ? entry(mine, rank - 1) : {}), code: challengeCode(mine.vid), best: mine.best, spent: mine.spent, moves: mine.moves, taken: mine.taken ?? null, attempts: attemptLog(mine).length, wins: mine.wins, log: attemptLog(mine), rank } : null,
       ...streakInfo(vid ? store.daysWon(vid) : [], today), // streak always up to today
     }
   }
 
-  return { ensure, ensureAhead, today, record, start, abandon, attemptsUsed, canStart, board, stats, history, getSpec: store.getSpec }
+  // Whose day a share link's code points to: name, best and attempt row.
+  function challenge(key, code) {
+    if (typeof code !== 'string' || !/^[\w-]{8}$/.test(code)) return null
+    const row = store.rows(key).find(r => challengeCode(r.vid) === code)
+    if (!row) return null
+    return { day: key, number: dayNumber(key), name: row.name || null, best: row.best ?? null, log: attemptLog(row).replace(/n/g, '') }
+  }
+
+  return { ensure, ensureAhead, today, record, start, abandon, attemptsUsed, canStart, board, stats, history, challenge, getSpec: store.getSpec }
 }
