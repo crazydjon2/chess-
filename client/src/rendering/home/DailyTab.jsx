@@ -247,7 +247,7 @@ function StandingsMini({ data, onOpenRating }) {
               <b className="hm-row-score">{me.best}</b>
             </span>
           ) : (
-            <span className="hm-stand-empty sm">{t(st.kind === 'new' ? 'daily.playToSee' : 'daily.clearToSee')}</span>
+            <span className="hm-stand-empty sm hint">{t(st.kind === 'new' ? 'daily.playToSee' : 'daily.clearToSee')}</span>
           )}
         </>
       )}

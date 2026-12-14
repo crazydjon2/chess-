@@ -464,7 +464,8 @@
 .hm-daily.phone .hm-you.done .dl-att { --a: 32px; }
 .hm-daily.phone .hm-you-final b { font-size: 36px; }
 .hm-daily.phone .hm-share-big { height: 52px; font-size: 17px; }
-/* short phones: everything a notch tighter, the podium chips go */
+/* short phones: everything a notch tighter; the standings keep the podium
+   (the results are the point) and drop the "clear it to see your place" hint */
 @media (max-width: 699px) and (max-height: 760px) {
   .hm-daily.phone { gap: 10px; }
   .hm.phone .hm-main { padding-top: 8px; }
@@ -473,7 +474,7 @@
   .hm-daily.phone .hm-you-top .dl-att { --a: 28px; }
   .hm-daily .hm-play { height: 54px; font-size: 17px; }
   .hm-daily.phone .hm-share { width: 54px; height: 54px; }
-  .hm-stand.mini .hm-pod { display: none; }
+  .hm-stand.mini .hm-stand-empty.hint { display: none; }
   .hm-stand.mini { padding: 10px 12px; gap: 6px; }
   .hm-daily.phone .hm-you.done .dl-att { --a: 26px; }
   .hm-daily.phone .hm-you-cap, .hm-daily.phone .hm-you-next { font-size: 12px; }
