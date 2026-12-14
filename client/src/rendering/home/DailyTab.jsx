@@ -276,7 +276,10 @@ function StreakCard({ stats, onOpenStats }) {
 
 export default function DailyTab({ data, layout, vp, onPlay, onOpenRating, onOpenStats }) {
   const [rules, setRules] = useState(false)
-  if (!data?.spec) return <div className="hm-loading">{t('daily.loading')}</div>
+  // still fetching: a quiet placeholder; "preparing" only when the server
+  // says today's board is really still being built
+  if (!data) return <div className="hm-loading">…</div>
+  if (!data.spec) return <div className="hm-loading">{t('daily.loading')}</div>
   return (
     <div className={`hm-daily ${layout}`}>
       <DayCard data={data} layout={layout} vp={vp} onRules={() => setRules(true)} />

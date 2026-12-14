@@ -58,9 +58,9 @@ function PodiumBig({ top, compact }) {
   )
 }
 
-function TRow({ r, compact, me, name }) {
+function TRow({ r, compact, me, name, out }) {
   return (
-    <div className={`rt-row${me ? ' me' : ''}`}>
+    <div className={`rt-row${me ? ' me' : ''}${out ? ' out' : ''}`}>
       <span className="dl-rk">{r.rank}</span>
       <Avatar name={r.name} size={compact ? 26 : 30} />
       <span className="rt-name">{name ?? (r.name || t('daily.anon'))}</span>
@@ -74,8 +74,11 @@ function Table({ data, compact, onPlay, isToday }) {
   const b = data.board
   const me = b.me
   const rest = b.top.slice(3)
+  // played and never won: under the winners, 0 points, no place
+  const failed = (b.failed ?? []).map(r => ({ ...r, rank: '—', score: 0 }))
+  const myFailed = failed.find(r => r.me)
   const myName = me ? `${t('daily.you')}${me.name ? ` · ${me.name}` : ''}` : null
-  if (b.finishers === 0) {
+  if (b.finishers === 0 && failed.length === 0) {
     return (
       <div className="rt-empty">
         <div className="rt-pod ghost">{[0, 1, 2].map(i => <div key={i} className="rt-pod-card empty"><Medal rank={i + 1} size={26} /></div>)}</div>
@@ -96,11 +99,14 @@ function Table({ data, compact, onPlay, isToday }) {
         )}
         <div className="rt-list ui-scroll">
           {rest.map(r => <TRow key={r.rank} r={r} compact={compact} me={r.me} name={r.me ? myName : undefined} />)}
-          {rest.length === 0 && <div className="rt-list-none">{t('daily.onlyPodium')}</div>}
+          {failed.map((r, i) => <TRow key={'f' + i} r={r} compact={compact} me={r.me} name={r.me ? myName : undefined} out />)}
+          {rest.length === 0 && failed.length === 0 && <div className="rt-list-none">{t('daily.onlyPodium')}</div>}
         </div>
         <div className="rt-pin">
           {me?.rank ? (
             <TRow r={{ ...me, score: me.best }} compact={compact} me name={myName} />
+          ) : myFailed ? (
+            <TRow r={myFailed} compact={compact} me name={myName} out />
           ) : (
             <div className="rt-pin-none">{t(me?.log ? (isToday ? 'daily.notClearedYet' : 'daily.dayFailed') : isToday ? 'daily.notPlayed' : 'daily.notPlayedDay')}</div>
           )}
@@ -165,7 +171,7 @@ export default function RatingTab({ today: todayData, layout, onPlay }) {
   const pick = d => { if (d !== today) track('daily_past_day'); setPicked(d === today ? null : d) }
   const oldest = history[history.length - 1]?.day
 
-  if (!todayData?.board) return <div className="hm-loading">{t('daily.loading')}</div>
+  if (!todayData?.board) return <div className="hm-loading">…</div>
   const b = data?.board
   const num = history.find(h => h.day === day)?.number ?? b?.number ?? ''
   const loading = !fresh

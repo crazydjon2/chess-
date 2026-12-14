@@ -331,6 +331,14 @@ export function createDailyService({ db = null, build = null, log = console.log,
       players: rows.length,
       finishers: ranked.length,
       top: ranked.slice(0, top).map(entry),
+      // played (at least one attempt finished) and not won yet: they close
+      // the table with 0 points and no rank — the day shows people playing.
+      // Most attempts first.
+      failed: rows
+        .filter(r => r.best == null && attemptLog(r).replace(/n/g, '').length > 0)
+        .sort((a, b) => attemptLog(b).replace(/n/g, '').length - attemptLog(a).replace(/n/g, '').length)
+        .slice(0, Math.max(0, top - ranked.length))
+        .map(r => ({ name: r.name, me: r.vid === vid, log: attemptLog(r).replace(/n/g, '') })),
       me: mine ? { ...(rank ? entry(mine, rank - 1) : {}), code: challengeCode(mine.vid), best: mine.best, spent: mine.spent, moves: mine.moves, taken: mine.taken ?? null, attempts: attemptLog(mine).length, wins: mine.wins, log: attemptLog(mine), rank } : null,
       ...streakInfo(vid ? store.daysWon(vid) : [], today), // streak always up to today
     }

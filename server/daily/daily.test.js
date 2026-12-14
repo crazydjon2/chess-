@@ -211,6 +211,12 @@ describe('daily service', () => {
     expect(b.top.map(r => r.name)).toEqual(['Bob', 'Ann'])
     expect(b.me).toMatchObject({ best: 40, rank: 2, attempts: 2, wins: 2 })
     expect(svc.board(k, 'cccccccc').me).toMatchObject({ best: null, rank: null, attempts: 1 })
+    // one loss is enough to be in the table (0 points, after the winners)
+    expect(b.failed).toEqual([{ name: 'Cid', me: false, log: 'x' }])
+    // more attempts spent → higher among them
+    svc.record(k, 'dddddddd', 'Dee', { won: false, score: null, spent: 20, moves: 30 })
+    svc.record(k, 'dddddddd', 'Dee', { won: false, score: null, spent: 20, moves: 30 })
+    expect(svc.board(k, 'aaaaaaaa').failed.map(r => r.name)).toEqual(['Dee', 'Cid'])
   })
 
   it('a streak counts only days won', () => {
