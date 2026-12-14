@@ -381,7 +381,7 @@ export function DailyResult({ spec, result, reason, onAgain, onMenu }) {
   const last = b && left <= 0
   const parts = won ? scoreParts(spec, result) : null
   const place = me?.rank ? t('daily.placeOf', { rank: me.rank, n: b.finishers }) : null
-  const share = b && { number: spec.number, log, best: me?.best, rank: me?.rank, finishers: b.finishers }
+  const share = b && { number: spec.number, log, best: me?.best, rank: me?.rank, finishers: b.finishers, streak: b.streak }
 
   let right = null
   if (b) {

@@ -8,6 +8,8 @@ import { attemptEmoji } from './dailyApi'
 export const MAX_ATTEMPTS = 5
 // The address that always opens today's challenge (App.jsx route /daily).
 export const DAILY_URL = 'https://mischess.com/daily'
+// share links: /d/<n> redirects to /daily tagged utm_source=daily_share
+const SHORT_URL = 'mischess.com/d'
 
 // Five squares, one per attempt: won (green ✓), lost (red ✕), being played
 // (gold outline), still free (empty). `log` is the server's 'w'/'x'/'n' string.
@@ -136,13 +138,17 @@ async function shareText(text) {
 // The share text for day #number, Wordle-style: the attempt row, my best and
 // place if I have them, else an invite. The day number goes into the link so
 // every day is a new URL for messengers — they cache link previews per URL.
-export function shareLines({ number, log, best, rank, finishers }) {
-  const head = t('daily.shareHead', { n: number })
+export function shareLines({ number, log, best, rank, finishers, streak }) {
+  // Wordle-style "k/5": the attempt that first won, else X.
+  const first = (log ?? '').indexOf('w')
+  const tries = log ? ` ${first >= 0 ? first + 1 : 'X'}/5` : ''
+  const head = `${t('daily.shareHead', { n: number })}${tries}`
   const row = log ? attemptEmoji(log) : ''
   const tail = best != null
     ? t('daily.shareScore', { score: best, rank, n: finishers })
     : log ? t('daily.shareNotYet') : t('daily.shareInvite2')
-  return `${head}\n${[row, tail].filter(Boolean).join(' ')}\n${DAILY_URL}?d=${number}&utm_source=daily_share`
+  const fire = streak > 1 ? ` · 🔥${streak}` : ''
+  return [head, row, `${tail}${fire}`, `${SHORT_URL}/${number}`].filter(Boolean).join('\n')
 }
 
 export function ShareButton({ info, where, className = 'ui-btn', label, icon = true, iconOnly = false }) {

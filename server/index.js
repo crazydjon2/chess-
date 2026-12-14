@@ -113,6 +113,11 @@ mountAdmin(app, () => statsDb)
 // Short typed-by-hand links for bios that aren't clickable (TikTok below
 // 1000 followers): mischess.com/tt → tagged as source 'tiktok' in analytics.
 const SHORT_SOURCES = { tt: 'tiktok' }
+// Short share link: /d/<day number> → today's daily, tagged as a share.
+app.get('/d/:n', (req, res) => {
+  const n = /^\d{1,5}$/.test(req.params.n) ? req.params.n : ''
+  res.redirect(302, `/daily?${n ? `d=${n}&` : ''}utm_source=daily_share`)
+})
 app.get('/:short', (req, res, next) => {
   const src = SHORT_SOURCES[req.params.short.toLowerCase()]
   if (!src) return next()
