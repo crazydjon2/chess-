@@ -16,7 +16,8 @@ function RowTooltip({ anchor, def }) {
       const a = anchor.current?.getBoundingClientRect()
       const h = ref.current?.offsetHeight ?? 0
       const w = ref.current?.offsetWidth ?? 0
-      if (!a) return
+      // the desktop column is in the DOM but hidden on phones: no tooltip then
+      if (!a || !a.width || !a.height) { setPos(null); return }
       // no room on the left (narrow screens): under the row, or over it
       if (a.left - 12 - w < 8) {
         const below = a.bottom + 8 + h <= window.innerHeight - 8
