@@ -584,6 +584,7 @@ export default {
   'daily.titleShort': "チャレンジ",
   'daily.toHome': "ホーム",
   'daily.youBlackShort': "黒番",
+  'daily.youWhiteShort': "白番",
   'daily.youBlack': "あなたは黒番",
   'daily.youBlackHint': "相手が先手",
   'daily.youWhite': "あなたは白番",

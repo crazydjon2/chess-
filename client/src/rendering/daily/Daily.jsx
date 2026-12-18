@@ -205,7 +205,7 @@ export function DayConditions({ spec, compact = false }) {
     return (
       <ul className="dl-cc">
         <li><span className="dl-cc-ic"><IconCoin size={26} /></span><b className="dl-cc-budget">{spec.budget}</b><span className="dl-cc-cap">{t('daily.budgetShort')}</span></li>
-        {black && <li><span className="dl-cc-ic"><Piece type="king" color="black" size={20} center thin /></span><span>{t('daily.youBlackShort')}</span></li>}
+        <li><span className="dl-cc-ic"><Piece type="king" color={black ? 'black' : 'white'} size={20} center thin /></span><span>{t(black ? 'daily.youBlackShort' : 'daily.youWhiteShort')}</span></li>
         {mods.map(m => <li key={m.key}><span className="dl-cc-ic">{m.icon}</span><span>{m.title}</span></li>)}
       </ul>
     )
@@ -234,13 +234,13 @@ export function DayConditions({ spec, compact = false }) {
 }
 
 // "Испытание #11 / 10 декабря · Коридор 8×8"
-export function DayHead({ spec, short = false, right }) {
+export function DayHead({ spec, short = false, right, sub = null }) {
   return (
     <header className="dl-dhead">
       <DailyMark size={short ? 40 : 48} />
       <div className="dl-dhead-text">
         <h2>{t('daily.titleShort')} <span className="dl-num">#{spec.number}</span></h2>
-        <span>{dayLabel(spec.id, short)} · {boardName(spec.board)} {spec.board.cols}×{spec.board.rows}{short ? '' : ` · ${t('daily.oneBoard')}`}</span>
+        <span>{dayLabel(spec.id, short)} · {boardName(spec.board)} {spec.board.cols}×{spec.board.rows}{short ? '' : ` · ${t('daily.oneBoard')}`}{sub}</span>
       </div>
       {right}
     </header>
@@ -383,14 +383,14 @@ export function DailyResult({ spec, result, reason, onAgain, onMenu }) {
   const record = isBest && (me?.wins ?? 1) > 1
   const last = b && left <= 0
   const parts = won ? scoreParts(spec, result) : null
-  const place = me?.rank ? t('daily.placeOf', { rank: me.rank, n: b.finishers }) : null
-  const share = b && { number: spec.number, log, best: me?.best, rank: me?.rank, finishers: b.finishers, streak: b.streak, code: me?.code }
+  const place = me?.rank ? t('daily.placeOf', { rank: me.rank, n: b.placed ?? b.finishers }) : null
+  const share = b && { number: spec.number, log, best: me?.best, rank: me?.rank, finishers: b.placed ?? b.finishers, streak: b.streak, code: me?.code }
   const ch = useChallenge(spec.number, me?.code)
 
   let right = null
   if (b) {
     if (last && me?.best != null) right = <><b>{t('daily.finalScore', { score: me.best })}</b><span>{place}</span></>
-    else if (won && isBest) right = <><b>{place}</b><span>{t('daily.ofFinishers', { n: b.finishers })}</span></>
+    else if (won && isBest) right = <><b>{place}</b><span>{t('daily.ofFinishers', { n: b.placed ?? b.finishers })}</span></>
     else if (me?.best != null) right = <><b>{t('daily.recordIs', { score: me.best })}</b><span>{place}</span></>
     else right = <span>{t('daily.notClearedYet')}</span>
   }

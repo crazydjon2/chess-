@@ -219,6 +219,22 @@ describe('daily service', () => {
     expect(svc.board(k, 'aaaaaaaa').failed.map(r => r.name)).toEqual(['Dee', 'Cid'])
   })
 
+  it("Rooky's validation runs take places in the table; a tie goes to the human", () => {
+    const k = '2026-12-05'
+    const svc = createDailyService({ build: async key => ({ ...day(), id: key, aiScores: [50, 30, 40] }), log: () => {} })
+    return svc.ensure(k).then(() => {
+      svc.record(k, 'aaaaaaaa', 'Ann', { won: true, score: 40, spent: 40, moves: 10 })
+      svc.record(k, 'bbbbbbbb', 'Bob', { won: true, score: 60, spent: 25, moves: 10 })
+      const b = svc.board(k, 'aaaaaaaa')
+      expect(b.top.map(r => `${r.rank}:${r.bot ? 'Rooky' : r.name}:${r.score}`)).toEqual(['1:Bob:60', '2:Rooky:50', '3:Ann:40', '4:Rooky:40', '5:Rooky:30'])
+      expect(b.finishers).toBe(2) // people only
+      expect(b.me.rank).toBe(3)
+      expect(svc.board(k, null, { top: 2 }).top).toHaveLength(2)
+      // nobody played: the table still has Rooky's three
+      expect(svc.board('2026-12-06', null).top).toEqual([])
+    })
+  })
+
   it('a streak counts only days won', () => {
     const svc = createDailyService(fake)
     svc.record('2026-12-01', 'aaaaaaaa', 'Ann', { won: true, score: 40, spent: 30, moves: 10 })

@@ -118,8 +118,21 @@
 .hm-day-body { display: flex; gap: 24px; align-items: flex-start; }
 .hm-day.phone .hm-day-body { gap: 12px; }
 .hm-day-board { flex-shrink: 0; }
+/* desktop/tablet: a fixed box (sized in DailyTab) so the card height never changes by day */
+.hm-day-board { display: flex; align-items: center; justify-content: center; }
+/* phone: board on top, conditions under it as a two-column sticker grid */
+.hm-day.phone .hm-day-body { flex-direction: column; align-items: center; }
+.hm-head-clock { white-space: nowrap; }
+.hm-head-clock .hm-hg { vertical-align: -2px; margin-right: 3px; }
+.hm-day .dl-dhead .hm-head-clock .hm-timer.inline { color: inherit; font-weight: 800; }
+.hm-day.phone .hm-day-side { align-self: stretch; }
+.hm-day.phone .dl-cc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 40px; }
+.hm-day.phone .dl-cc li > span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: normal; font-size: 12.5px; line-height: 1.15; }
+.hm-day:not(.phone) .hm-day-body { align-items: center; }
+.hm-day-sidebox { flex: 1; min-width: 0; display: grid; }
+.hm-day-sidebox > .hm-day-side { grid-area: 1 / 1; align-self: center; }
+.hm-day-ghost { visibility: hidden; pointer-events: none; }
 .hm-day-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-.hm-day.phone .hm-day-side { padding-top: 4px; }
 .hm-day .dl-dhead { align-items: center; }
 .hm-day.phone .dl-dhead h2 { font-size: 20px; }
 
@@ -164,6 +177,7 @@
   background: var(--c-inset); box-shadow: inset 0 0 0 2px var(--c-inset-edge);
 }
 .hm-formula .dl-formula { flex: 1; min-width: 0; font-size: 14px; }
+.hm-day:not(.phone) .hm-formula .dl-formula { flex-wrap: wrap; row-gap: 6px; } /* narrow side (laptop) or long words: wrap, not spill */
 .hm-formula-btn { width: 100%; border: 0; color: inherit; text-align: left; cursor: pointer; padding: 10px 12px; min-height: 44px; }
 .hm-formula-cap { font-size: 13px; font-weight: 700; white-space: nowrap; }
 .hm-formula-btn .dl-formula { flex: 0 1 auto; }
@@ -523,11 +537,9 @@
 .hm-day .dl-dhead-text > span, .hm-day .hm-timer small { color: rgba(255, 248, 240, 0.86); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.22); }
 .hm-day .dl-mark { box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25); transform: rotate(-6deg); }
 /* the clock under the board, as wide as the tray */
-.hm-day.phone .hm-day-board { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.hm-day.phone .hm-timer { align-items: center; }
+.hm-day.phone .hm-timer { align-items: flex-end; }
 .hm-day.phone .hm-clock { --t: 24px; }
 
-.hm-day.phone .hm-day-board { padding: 4px 0 4px 4px; }
 
 /* conditions as stickers */
 .hm-day.phone .dl-cc { gap: 6px; }
@@ -558,7 +570,6 @@
 /* phone: the formula row fits — tokens don't shrink, "more" is just the chevron */
 .hm-day.phone .hm-formula-btn .dl-formula { flex: none; gap: 5px; }
 .hm-day.phone .hm-formula-btn .hm-more { font-size: 0; gap: 0; width: 26px; height: 26px; justify-content: center; border-radius: 50%; background: var(--c-panel-hi); color: var(--c-text); box-shadow: inset 0 0 0 2px var(--c-edge); }
-.hm-day.phone .hm-day-board { gap: 8px; }
 .hm-day.phone .hm-clock { --t: 22px; }
 .hm-daily.phone .hm-you.done { gap: 6px; padding-top: 10px; padding-bottom: 12px; }
 .hm-daily.phone .hm-you.done .hm-share-big { height: 48px; }

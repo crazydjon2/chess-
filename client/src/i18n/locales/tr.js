@@ -584,6 +584,7 @@ export default {
   'daily.titleShort': "Görev",
   'daily.toHome': "Ana ekran",
   'daily.youBlackShort': "Siyahla",
+  'daily.youWhiteShort': "Beyazla",
   'daily.youBlack': "Siyahla oynuyorsun",
   'daily.youBlackHint': "rakip önce oynar",
   'daily.youWhite': "Beyazla oynuyorsun",

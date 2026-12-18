@@ -120,8 +120,9 @@ const SHORT_SOURCES = { tt: 'tiktok' }
 function dayInfo(key, today) {
   const spec = key === today ? daily.today() : daily.getSpec(key)
   if (!spec) return null
-  const b = daily.board(key, null, { today, top: 1 })
-  return { key, number: dayNumber(key), spec, players: b.players, finishers: b.finishers, best: b.top[0]?.score ?? null, today }
+  // the best human (Rooky's runs sit in the table too: at most 3 rows)
+  const b = daily.board(key, null, { today, top: 4 })
+  return { key, number: dayNumber(key), spec, players: b.players, finishers: b.finishers, best: b.top.find(r => !r.bot)?.score ?? null, today }
 }
 function pastDays(today) {
   const out = []

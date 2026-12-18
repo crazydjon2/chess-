@@ -584,6 +584,7 @@ export default {
   'daily.titleShort': "Wyzwanie",
   'daily.toHome': "Strona główna",
   'daily.youBlackShort': "Czarnymi",
+  'daily.youWhiteShort': "Białymi",
   'daily.youBlack': "Grasz czarnymi",
   'daily.youBlackHint': "rywal zaczyna",
   'daily.youWhite': "Grasz białymi",

@@ -584,6 +584,7 @@ export default {
   'daily.titleShort': "Випробування",
   'daily.toHome': "На головну",
   'daily.youBlackShort': "За чорних",
+  'daily.youWhiteShort': "За білих",
   'daily.youBlack': "Ти за чорних",
   'daily.youBlackHint': "суперник ходить першим",
   'daily.youWhite': "Ти за білих",

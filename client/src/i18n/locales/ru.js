@@ -586,6 +586,7 @@ export default {
   'daily.titleShort': "Испытание",
   'daily.toHome': "На главную",
   'daily.youBlackShort': "За чёрных",
+  'daily.youWhiteShort': "За белых",
   'daily.youBlack': "Ты за чёрных",
   'daily.youBlackHint': "соперник ходит первым",
   'daily.youWhite': "Ты за белых",

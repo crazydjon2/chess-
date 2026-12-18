@@ -6,7 +6,7 @@ import { t } from '../../i18n'
 import Overlay from '../ui/Overlay'
 import { IconBack, IconForward, IconDown, IconClose } from '../ui/Icons'
 import { MiniBoard, DayConditions, DailyRulesModal, dayLabel } from '../daily/Daily'
-import { Attempts, Avatar, Medal } from '../daily/DailyBits'
+import { Attempts, Avatar, BotTag, Medal } from '../daily/DailyBits'
 import { useDailyData } from '../daily/dailyApi'
 import { track } from '../../analytics'
 import { dayState, useViewport } from './homeUtil'
@@ -45,12 +45,12 @@ function PodiumBig({ top, compact }) {
         const r = top[i]
         if (!r) return <div key={i} className={`rt-pod-card empty${i === 0 ? ' first' : ''}`}><Medal rank={i + 1} size={26} /></div>
         return (
-          <div key={i} className={`rt-pod-card${i === 0 ? ' first' : ''}${r.me ? ' me' : ''}`}>
+          <div key={i} className={`rt-pod-card${i === 0 ? ' first' : ''}${r.me ? ' me' : ''}${r.bot ? ' bot' : ''}`}>
             <Medal rank={i + 1} size={compact ? 24 : 28} />
-            <Avatar name={r.name} size={compact ? (i === 0 ? 40 : 34) : (i === 0 ? 52 : 44)} />
-            <b className="rt-pod-name">{r.name || t('daily.anon')}</b>
+            <Avatar name={r.name} bot={r.bot} size={compact ? (i === 0 ? 40 : 34) : (i === 0 ? 52 : 44)} />
+            <b className="rt-pod-name">{r.name || t('daily.anon')}{r.bot && <BotTag />}</b>
             <b className="rt-pod-score">{r.score}</b>
-            <Attempts log={r.log} size="sm" live={false} />
+            {!r.bot && <Attempts log={r.log} size="sm" live={false} />}
           </div>
         )
       })}
@@ -60,11 +60,11 @@ function PodiumBig({ top, compact }) {
 
 function TRow({ r, compact, me, name, out }) {
   return (
-    <div className={`rt-row${me ? ' me' : ''}${out ? ' out' : ''}`}>
+    <div className={`rt-row${me ? ' me' : ''}${out ? ' out' : ''}${r.bot ? ' bot' : ''}`}>
       <span className="dl-rk">{r.rank}</span>
-      <Avatar name={r.name} size={compact ? 26 : 30} />
-      <span className="rt-name">{name ?? (r.name || t('daily.anon'))}</span>
-      <Attempts log={r.log} size="sm" live={false} />
+      <Avatar name={r.name} bot={r.bot} size={compact ? 26 : 30} />
+      <span className="rt-name">{name ?? (r.name || t('daily.anon'))}{r.bot && <BotTag />}</span>
+      {r.bot ? <span /> : <Attempts log={r.log} size="sm" live={false} />}
       <b className="rt-score">{r.score ?? r.best}</b>
     </div>
   )
@@ -78,7 +78,7 @@ function Table({ data, compact, onPlay, isToday }) {
   const failed = (b.failed ?? []).map(r => ({ ...r, rank: '—', score: 0 }))
   const myFailed = failed.find(r => r.me)
   const myName = me ? `${t('daily.you')}${me.name ? ` · ${me.name}` : ''}` : null
-  if (b.finishers === 0 && failed.length === 0) {
+  if (!b.top.length && failed.length === 0) {
     return (
       <div className="rt-empty">
         <div className="rt-pod ghost">{[0, 1, 2].map(i => <div key={i} className="rt-pod-card empty"><Medal rank={i + 1} size={26} /></div>)}</div>

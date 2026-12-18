@@ -209,6 +209,7 @@
   position: fixed;
   z-index: 60;
   width: 260px;
+  max-width: calc(100vw - 16px);
   padding: 12px 14px;
   border-radius: 14px;
   background: var(--c-panel);

@@ -584,6 +584,7 @@ export default {
   'daily.titleShort': "Reto",
   'daily.toHome': "Inicio",
   'daily.youBlackShort': "Con negras",
+  'daily.youWhiteShort': "Con blancas",
   'daily.youBlack': "Juegas con negras",
   'daily.youBlackHint': "el rival mueve primero",
   'daily.youWhite': "Juegas con blancas",

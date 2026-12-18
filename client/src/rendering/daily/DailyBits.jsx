@@ -31,7 +31,9 @@ export function Attempts({ log = '', max = MAX_ATTEMPTS, size = 'md', live = tru
 }
 
 const PAL = ['#F2B544', '#8FA35A', '#7CC6E0', '#A77BC8', '#C98B5A', '#E0614A', '#6C7FD2', '#D9D2C8']
-export function Avatar({ name, size = 32 }) {
+// Rooky's rows (the AI's own runs of the day) wear the mascot instead of a letter.
+export function Avatar({ name, size = 32, bot = false }) {
+  if (bot) return <img className="dl-av bot" src="/rooky.webp" alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: Math.round(size * 0.26) }} />
   const n = name || '?'
   const bg = PAL[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % PAL.length]
   return (
@@ -179,4 +181,9 @@ export function ShareButton({ info, where, className = 'ui-btn', label, icon = t
       {iconOnly ? (copied ? <span className="dl-copied-pop">{text}</span> : null) : <span>{text}</span>}
     </button>
   )
+}
+
+// "AI" after Rooky's name: not a player.
+export function BotTag() {
+  return <span className="dl-bot">AI</span>
 }

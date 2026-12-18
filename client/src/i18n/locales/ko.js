@@ -584,6 +584,7 @@ export default {
   'daily.titleShort': "도전",
   'daily.toHome': "홈으로",
   'daily.youBlackShort': "흑 진영",
+  'daily.youWhiteShort': "백 진영",
   'daily.youBlack': "흑으로 플레이",
   'daily.youBlackHint': "상대가 먼저 둡니다",
   'daily.youWhite': "백으로 플레이",

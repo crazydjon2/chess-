@@ -4,7 +4,7 @@
 const SITE = 'https://mischess.com'
 
 export function dailyMeta(number) {
-  const title = `Mischess #${number} — daily chess wordle with a twist`
+  const title = `Mischess #${number} — daily chess challenge`
   return {
     title,
     description: 'Today’s chess puzzle: one enemy army, the same for everyone, 5 tries to beat it. Cards bend the rules. New board every day, free in your browser.',

@@ -5,7 +5,8 @@ import { CardIcon } from '../../skins/Piece'
 import { CARD_DEFS } from '../../game/cards'
 import { IconClose } from '../ui/Icons'
 
-// Description tooltip to the LEFT of a desktop card row. Portaled to <body> so
+// Description tooltip to the LEFT of a desktop card row (under it when the
+// row sits too close to the left edge). Portaled to <body> so
 // the scrolling side panel doesn't clip it; vertically clamped to the viewport.
 function RowTooltip({ anchor, def }) {
   const ref = useRef(null)
@@ -14,7 +15,15 @@ function RowTooltip({ anchor, def }) {
     const place = () => {
       const a = anchor.current?.getBoundingClientRect()
       const h = ref.current?.offsetHeight ?? 0
+      const w = ref.current?.offsetWidth ?? 0
       if (!a) return
+      // no room on the left (narrow screens): under the row, or over it
+      if (a.left - 12 - w < 8) {
+        const below = a.bottom + 8 + h <= window.innerHeight - 8
+        const left = Math.max(8, Math.min(window.innerWidth - w - 8, a.left))
+        setPos({ top: below ? a.bottom + 8 : Math.max(8, a.top - 8 - h), left })
+        return
+      }
       const top = Math.max(8, Math.min(window.innerHeight - h - 8, a.top + a.height / 2 - h / 2))
       setPos({ top, right: window.innerWidth - a.left + 12 })
     }
@@ -24,7 +33,7 @@ function RowTooltip({ anchor, def }) {
     return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place) }
   }, [anchor, def])
   return createPortal(
-    <div ref={ref} className="cd-tip" role="tooltip" style={pos ? { top: pos.top, right: pos.right } : { visibility: 'hidden' }}>
+    <div ref={ref} className="cd-tip" role="tooltip" style={pos ? { top: pos.top, right: pos.right, left: pos.left } : { visibility: 'hidden' }}>
       <span className="cd-pop-name">{def?.name}</span>
       <span className="cd-pop-desc">{def?.desc}</span>
     </div>,

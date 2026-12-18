@@ -76,6 +76,13 @@
   font-weight: 800; color: #2A1D19; line-height: 1;
   box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18);
 }
+/* Rooky (the AI's runs): the mascot's face, a sprout-green ring and an "AI" tag */
+.dl-av.bot { display: block; object-fit: cover; box-shadow: 0 0 0 2px #7FB24A; }
+.dl-bot {
+  display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 5px;
+  background: #7FB24A; color: #1F2A12; font-family: var(--f-ui); font-size: 10px; font-weight: 800;
+  line-height: 1.4; letter-spacing: 0.03em; vertical-align: 0.15em;
+}
 .dl-medal {
   flex-shrink: 0; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
@@ -106,7 +113,7 @@
 
 /* ── the day's conditions ───────────────────────────────────────────── */
 .dl-conds { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.dl-tiles { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 10px; }
+.dl-tiles { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; } /* budget tile as wide as its label (long in es/de), the other takes the rest */
 .dl-tile {
   display: flex; align-items: center; gap: 12px; min-width: 0;
   padding: 12px; border-radius: 14px;
@@ -327,3 +334,4 @@
   background: color-mix(in srgb, var(--c-accent) 16%, transparent); border: 2px solid color-mix(in srgb, var(--c-accent) 55%, transparent);
   font-weight: 700; font-size: 15px; text-align: center; }
 .dl-vs.won { background: color-mix(in srgb, #6CC46B 18%, transparent); border-color: color-mix(in srgb, #6CC46B 60%, transparent); }
+

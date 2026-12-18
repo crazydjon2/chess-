@@ -78,7 +78,7 @@ function page({ title, description, canonical, body }) {
 <style>${STYLE}</style></head><body><main>
 <a class="logo" href="/"><b>MIS</b>CHESS</a>
 ${body}
-<footer>Mischess is a free daily chess puzzle in the style of Wordle: one board a day, the same for everyone, 5 tries. Recruit your army on a coin budget; cards like meteor, freeze mine and shield bend the rules. <a href="/days">All days</a> · <a href="/">mischess.com</a></footer>
+<footer>Mischess is a free daily chess challenge: one board a day, the same for everyone, 5 tries. Recruit your army on a coin budget; cards like meteor, freeze mine and shield bend the rules. <a href="/days">All days</a> · <a href="/">mischess.com</a></footer>
 </main></body></html>`
 }
 
@@ -91,7 +91,7 @@ export function dayPage({ key, number, spec, players, finishers, best, today }) 
   const counts = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'].map(p => [p, army.filter(x => x === p).length]).filter(([, n]) => n)
   const isToday = key === today
   const title = `Mischess #${number} — daily chess puzzle for ${date}`
-  const description = `Chess wordle #${number} (${date}): beat a ${army.length}-piece ${foe} army on the ${boardTitle} board with a ${spec.budget}-coin budget, 5 tries. ${(spec.mods ?? []).map(modText).join('. ')}.`
+  const description = `Mischess daily challenge #${number} (${date}): beat a ${army.length}-piece ${foe} army on the ${boardTitle} board with a ${spec.budget}-coin budget, 5 tries. ${(spec.mods ?? []).map(modText).join('. ')}.`
   const body = `
 <h1>Mischess #${number}: daily chess puzzle</h1>
 <p class="sub">${esc(date)} · ${esc(boardTitle)} ${spec.board.cols}×${spec.board.rows} · same board for everyone</p>
@@ -119,8 +119,8 @@ export function daysPage(days) {
 <a class="cta" href="/daily?utm_source=days_page">Play today’s puzzle →</a>
 <div class="list">${days.map(d => `<a href="/day/${d.number}">#${d.number} · ${esc(dateLabel(d.key))} <span>${d.players ? `· ${d.players} played` : ''}${d.best != null ? ` · best ${d.best}` : ''}</span></a>`).join('')}</div>`
   return page({
-    title: 'All Mischess daily chess puzzles — chess wordle archive',
-    description: 'Every Mischess daily chess puzzle: the board, the enemy army and the day’s twists. A chess wordle with rule-breaking cards, free in your browser.',
+    title: 'All Mischess daily chess challenges',
+    description: 'Every Mischess daily chess puzzle: the board, the enemy army and the day’s twists. Cards bend the rules. Free in your browser.',
     canonical: `${SITE}/days`,
     body,
   })

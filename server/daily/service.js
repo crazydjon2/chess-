@@ -144,6 +144,23 @@ function byBest(a, b) {
   return b.best - a.best || a.moves - b.moves || a.updated_at - b.updated_at
 }
 
+// Rooky, the mascot: the AI's own winning runs from validating the day
+// (validate.js, same dailyScore as players). They always sit in the table
+// and take places like anyone; the client marks them as the mascot. On a
+// tie the human goes first.
+export const ROOKY = 'Rooky'
+function standings(rows, spec) {
+  const humans = rows.filter(r => r.best != null).sort(byBest)
+  const bots = (spec?.aiScores ?? []).filter(Number.isFinite).sort((a, b) => b - a)
+  const out = []
+  let i = 0, j = 0
+  while (i < humans.length || j < bots.length) {
+    if (j >= bots.length || (i < humans.length && humans[i].best >= bots[j])) out.push(humans[i++])
+    else out.push({ bot: true, best: bots[j++] })
+  }
+  return out
+}
+
 export function createDailyService({ db = null, build = null, log = console.log, autoBuild = true } = {}) {
   const store = db ? sqlStore(db) : memoryStore()
   const building = new Map() // key -> Promise
@@ -301,13 +318,13 @@ export function createDailyService({ db = null, build = null, log = console.log,
       const key = shiftDay(today, -i)
       if (key < DAILY_EPOCH) break
       const rows = store.rows(key)
-      const ranked = rows.filter(r => r.best != null).sort(byBest)
+      const ranked = standings(rows, store.getSpec(key))
       const mine = vid ? rows.find(r => r.vid === vid) : null
       out.push({
         day: key, number: dayNumber(key),
-        players: rows.length, finishers: ranked.length,
+        players: rows.length, finishers: ranked.filter(r => !r.bot).length,
         log: attemptLog(mine), best: mine?.best ?? null,
-        rank: mine?.best != null ? ranked.findIndex(r => r.vid === vid) + 1 : null,
+        rank: mine?.best != null ? ranked.findIndex(r => !r.bot && r.vid === vid) + 1 : null,
       })
     }
     return out
@@ -316,20 +333,24 @@ export function createDailyService({ db = null, build = null, log = console.log,
   // What the menu tile and the result screen show.
   function board(key, vid, { top = 10, today = key } = {}) {
     const rows = store.rows(key)
-    const ranked = rows.filter(r => r.best != null).sort(byBest)
+    const ranked = standings(rows, store.getSpec(key))
+    const finishers = ranked.filter(r => !r.bot).length
     const mine = vid ? rows.find(r => r.vid === vid) ?? null : null
-    const rank = mine?.best != null ? ranked.findIndex(r => r.vid === vid) + 1 : null
-    const entry = (r, i) => ({
-      rank: i + 1, name: r.name, score: r.best, me: r.vid === vid,
-      log: attemptLog(r), spent: r.spent, moves: r.moves, taken: r.taken ?? null,
-    })
+    const rank = mine?.best != null ? ranked.findIndex(r => !r.bot && r.vid === vid) + 1 : null
+    const entry = (r, i) => r.bot
+      ? { rank: i + 1, name: ROOKY, bot: true, score: r.best, me: false, log: '' }
+      : {
+        rank: i + 1, name: r.name, score: r.best, me: r.vid === vid,
+        log: attemptLog(r), spent: r.spent, moves: r.moves, taken: r.taken ?? null,
+      }
     return {
       day: key,
       today,
       number: dayNumber(key),
       maxAttempts: MAX_ATTEMPTS,
       players: rows.length,
-      finishers: ranked.length,
+      finishers,
+      placed: ranked.length, // everyone with a place: people who won + Rooky's runs
       top: ranked.slice(0, top).map(entry),
       // played (at least one attempt finished) and not won yet: they close
       // the table with 0 points and no rank — the day shows people playing.

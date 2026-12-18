@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { t, tn } from '../../i18n'
 import { MiniBoard, DayHead, DayConditions, ScoreFormula, ScoreRules, HelpTip, DailyRulesModal, useCountdown, leftLine } from '../daily/Daily'
-import { Attempts, Avatar, Medal, ShareButton, IconShare, Flame } from '../daily/DailyBits'
+import { Attempts, Avatar, BotTag, Medal, ShareButton, IconShare, Flame } from '../daily/DailyBits'
 import { clockParts } from '../daily/dailyApi'
 import { IconChevron, IconPodium } from '../ui/Icons'
 import { dayState, nearMe, nextUp } from './homeUtil'
@@ -40,52 +40,70 @@ export function Countdown({ ms, label = t('daily.newBoardIn'), className = '' })
 }
 
 // The board cell for the day's card: as big as the layout allows.
-function cellFor(layout, vp, spec) {
-  const n = Math.max(spec.board.cols, spec.board.rows)
-  if (layout === 'phone') {
-    const byW = Math.floor((vp.w - 32 - 24 - 150) / spec.board.cols)
-    const byH = Math.floor((vp.h - 620) / spec.board.rows)
-    return Math.max(13, Math.min(22, byW, byH))
-  }
+// Desktop/tablet: the board sits in a fixed square box sized for the
+// biggest board (8×8), so the card keeps its height from day to day; smaller
+// boards get bigger cells. Phone: the same, with the board on top.
+const BOX_N = 8
+function boxFor(layout, vp) {
+  // phone: the board leads the card, centred above the conditions
+  if (layout === 'phone') return Math.max(200, Math.min(vp.w - 60, Math.round(vp.h * 0.36), 300))
   if (layout === 'tab') {
-    const byW = Math.floor((vp.w - 48 - 40 - 360) / spec.board.cols)
-    const byH = Math.floor((vp.h - 650) / spec.board.rows)
-    return Math.max(24, Math.min(54, byW, byH))
+    const byW = Math.floor((vp.w - 48 - 40 - 360) / BOX_N)
+    const byH = Math.floor((vp.h - 650) / BOX_N)
+    return BOX_N * Math.max(24, Math.min(54, byW, byH))
   }
-  const byH = Math.floor((vp.h - 310) / n)
-  const byW = Math.floor((Math.min(vp.w - 64, 1500) * 0.62 - 380) / spec.board.cols)
-  return Math.max(30, Math.min(58, byH, byW))
+  const byH = Math.floor((vp.h - 310) / BOX_N)
+  const byW = Math.floor((Math.min(vp.w - 64, 1500) * 0.62 - 380) / BOX_N)
+  return BOX_N * Math.max(30, Math.min(58, byH, byW))
+}
+function cellFor(layout, vp, spec, box) {
+  return Math.floor(box / Math.max(spec.board.cols, spec.board.rows))
 }
 
 // The day's colour, from the menu tiles' palette, turning with the number.
 const DAY_COLORS = ['var(--c-tile-daily)', 'var(--c-tile-help)', 'var(--c-tile-bot)', 'var(--c-tile-sandbox)', '#6C7FD2', 'var(--c-tile-news)']
 const dayColor = n => DAY_COLORS[(((n ?? 0) % DAY_COLORS.length) + DAY_COLORS.length) % DAY_COLORS.length]
 
+const MAX_MODS = 3
+const tallest = spec => spec.mods.length >= MAX_MODS || !spec.mods.length ? spec
+  : { ...spec, mods: [...spec.mods, ...Array(MAX_MODS - spec.mods.length).fill(spec.mods[0])] }
+
+function DaySide({ spec }) {
+  return (
+    <>
+      <DayConditions spec={spec} />
+      {/* the "?" sits by the caption: the formula row needs its full width */}
+      <div className="dl-cap hm-formula-head">{t('daily.pointsForWin')}<HelpTip title={t('daily.howScored')}><ScoreRules spec={spec} /></HelpTip></div>
+      <div className="hm-formula">
+        <ScoreFormula spec={spec} />
+      </div>
+    </>
+  )
+}
+
 function DayCard({ data, layout, vp, onRules }) {
   const spec = data.spec
-  const cell = cellFor(layout, vp, spec)
   const phone = layout === 'phone'
+  const box = boxFor(layout, vp)
+  const cell = cellFor(layout, vp, spec, box)
   return (
     <section className={`hm-panel hm-day ${layout}`} style={{ '--day-c': dayColor(spec.number) }} data-testid="home-day">
-      {/* phone: the banner is too narrow for the clock; it sits under the board */}
-      <DayHead spec={spec} short={phone} right={phone ? null : <Countdown ms={data.nextInMs} />} />
+      <DayHead spec={spec} short={phone} right={phone ? null : <Countdown ms={data.nextInMs} />}
+        sub={phone ? <span className="hm-head-clock"> · <Hourglass size={13} /><Countdown ms={data.nextInMs} label={false} className="inline" /></span> : null} />
       <div className="hm-day-body">
-        <div className="hm-day-board">
+        <div className="hm-day-board" style={{ width: box, height: box }}>
           <MiniBoard spec={spec} cell={cell} />
-          {phone && <Countdown ms={data.nextInMs} className="sm" label={false} />}
         </div>
-        <div className="hm-day-side">
-          {phone ? <DayConditions spec={spec} compact /> : <DayConditions spec={spec} />}
-          {!phone && (
-            <>
-              {/* the "?" sits by the caption: the formula row needs its full width */}
-              <div className="dl-cap hm-formula-head">{t('daily.pointsForWin')}<HelpTip title={t('daily.howScored')}><ScoreRules spec={spec} /></HelpTip></div>
-              <div className="hm-formula">
-                <ScoreFormula spec={spec} />
-              </div>
-            </>
-          )}
-        </div>
+        {phone ? (
+          <div className="hm-day-side"><DayConditions spec={spec} compact /></div>
+        ) : (
+          // the invisible twin is the side as tall as any day makes it (MAX_MODS
+          // conditions): the box keeps that height, the real side centres in it
+          <div className="hm-day-sidebox">
+            <div className="hm-day-side"><DaySide spec={spec} /></div>
+            <div className="hm-day-side hm-day-ghost" aria-hidden="true"><DaySide spec={tallest(spec)} /></div>
+          </div>
+        )}
       </div>
       {phone && (
         <button className="hm-formula hm-formula-btn" onClick={onRules} data-testid="home-rules">
@@ -118,8 +136,8 @@ export function PlayButton({ st, onPlay, className = '' }) {
 function YourDay({ data, onPlay, layout }) {
   const st = dayState(data)
   const b = data.board
-  const share = { number: b.number, log: st.log, best: st.best, rank: st.rank, finishers: b.finishers, streak: b.streak, code: b.me?.code }
-  const place = st.rank ? t(layout === 'tab' ? 'daily.placeOfShort' : 'daily.placeOf', { rank: st.rank, n: b.finishers }) : null
+  const share = { number: b.number, log: st.log, best: st.best, rank: st.rank, finishers: b.placed ?? b.finishers, streak: b.streak, code: b.me?.code }
+  const place = st.rank ? t(layout === 'tab' ? 'daily.placeOfShort' : 'daily.placeOf', { rank: st.rank, n: b.placed ?? b.finishers }) : null
 
   if (st.kind === 'done') {
     return (
@@ -166,8 +184,8 @@ function Podium({ top, small = false }) {
         if (!r) return <div key={i} className="hm-pod-chip empty"><Medal rank={i + 1} size={22} /><b>—</b></div>
         return (
           <div key={i} className={`hm-pod-chip${r.me ? ' me' : ''}`}>
-            <span className="hm-pod-top"><Medal rank={i + 1} size={small ? 20 : 22} />{small && <Avatar name={r.name} size={22} />}<b>{r.score}</b></span>
-            {!small && <span className="hm-pod-name">{r.name || t('daily.anon')}</span>}
+            <span className="hm-pod-top"><Medal rank={i + 1} size={small ? 20 : 22} />{small && <Avatar name={r.name} bot={r.bot} size={22} />}<b>{r.score}</b></span>
+            {!small && <span className="hm-pod-name">{r.name || t('daily.anon')}{r.bot && <BotTag />}</span>}
           </div>
         )
       })}
@@ -179,9 +197,9 @@ function Row({ r, compact }) {
   return (
     <div className={`hm-row${r.me ? ' me' : ''}`}>
       <Medal rank={r.rank} size={24} />
-      <Avatar name={r.name} size={28} />
-      <span className="hm-row-name">{r.me ? t('daily.you') : (r.name || t('daily.anon'))}</span>
-      {!compact && <Attempts log={r.log} size="sm" live={false} />}
+      <Avatar name={r.name} bot={r.bot} size={28} />
+      <span className="hm-row-name">{r.me ? t('daily.you') : (r.name || t('daily.anon'))}{r.bot && <BotTag />}</span>
+      {!compact && (r.bot ? <span /> : <Attempts log={r.log} size="sm" live={false} />)}
       <b className="hm-row-score">{r.score ?? r.best}</b>
     </div>
   )
@@ -198,7 +216,7 @@ function Standings({ data, onOpenRating }) {
         <b>{t('daily.ratingToday')}</b>
         <span>{tn('daily.finishers', b.finishers)}</span>
       </div>
-      {b.finishers === 0 ? (
+      {!b.top?.length ? (
         <div className="hm-stand-empty">{t('daily.noneYetBeFirst')}</div>
       ) : (
         <>
@@ -233,7 +251,7 @@ function StandingsMini({ data, onOpenRating }) {
         <b>{t('daily.ratingToday')}</b>
         <span>{tn('daily.finishers', b.finishers)}<IconChevron size={16} /></span>
       </span>
-      {b.finishers === 0 ? (
+      {!b.top?.length ? (
         <span className="hm-stand-empty sm">{t('daily.noneYetBeFirst')}</span>
       ) : (
         <>

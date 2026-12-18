@@ -584,6 +584,7 @@ export default {
   'daily.titleShort': "挑战",
   'daily.toHome': "主页",
   'daily.youBlackShort': "执黑",
+  'daily.youWhiteShort': "执白",
   'daily.youBlack': "你执黑",
   'daily.youBlackHint': "对手先走",
   'daily.youWhite': "你执白",

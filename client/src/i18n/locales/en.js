@@ -584,6 +584,7 @@ export default {
   'daily.titleShort': "Challenge",
   'daily.toHome': "Home",
   'daily.youBlackShort': "Playing black",
+  'daily.youWhiteShort': "Playing white",
   'daily.youBlack': "You play black",
   'daily.youBlackHint': "the opponent moves first",
   'daily.youWhite': "You play white",
