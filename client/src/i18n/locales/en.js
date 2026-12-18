@@ -589,6 +589,8 @@ export default {
   'daily.youBlackHint': "the opponent moves first",
   'daily.youWhite': "You play white",
   'daily.youWhiteHint': "you move first",
+  'daily.goalKing': "Goal: capture the enemy king",
+  'daily.goalKingHint': "No check or mate — just take it",
   'daily.you': "You",
   'daily.playToSee': "Play to see your place",
   'daily.clearToSee': "Clear it to see your place",

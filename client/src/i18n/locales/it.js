@@ -589,6 +589,8 @@ export default {
   'daily.youBlackHint': "l’avversario muove per primo",
   'daily.youWhite': "Giochi con il bianco",
   'daily.youWhiteHint': "muovi per primo",
+  'daily.goalKing': "Obiettivo: catturare il re nemico",
+  'daily.goalKingHint': "Niente scacco né matto: basta mangiarlo",
   'daily.you': "Tu",
   'daily.playToSee': "Gioca per vedere la tua posizione",
   'daily.clearToSee': "Superalo per vedere la tua posizione",

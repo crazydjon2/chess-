@@ -589,6 +589,8 @@ export default {
   'daily.youBlackHint': "상대가 먼저 둡니다",
   'daily.youWhite': "백으로 플레이",
   'daily.youWhiteHint': "내가 먼저 둡니다",
+  'daily.goalKing': "목표: 적 킹 잡기",
+  'daily.goalKingHint': "체크·메이트 없음 — 잡으면 승리",
   'daily.you': "나",
   'daily.playToSee': "플레이하면 순위가 보여요",
   'daily.clearToSee': "클리어하면 순위가 보여요",

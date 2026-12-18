@@ -138,6 +138,8 @@
 .dl-cond-text b { font-size: 15px; }
 .dl-cond-text span { font-size: 13px; color: var(--c-text-dim); }
 .dl-cond-ic:has(.dl-glyph) { background: #6C7FD2; }
+.dl-goal { box-shadow: inset 0 0 0 2px var(--c-accent); }
+.dl-goal .dl-cond-ic { background: var(--c-accent); }
 .dl-cond-ic:has(.card-svg), .dl-cc-ic:has(.card-svg) { background: none; }
 
 /* compact (phone card): one line per condition */

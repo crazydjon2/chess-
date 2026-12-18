@@ -589,6 +589,8 @@ export default {
   'daily.youBlackHint': "el rival mueve primero",
   'daily.youWhite': "Juegas con blancas",
   'daily.youWhiteHint': "mueves primero",
+  'daily.goalKing': "Objetivo: capturar al rey rival",
+  'daily.goalKingHint': "Sin jaque ni mate: solo cómetelo",
   'daily.you': "Tú",
   'daily.playToSee': "Juega para ver tu puesto",
   'daily.clearToSee': "Supéralo para ver tu puesto",

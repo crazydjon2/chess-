@@ -589,6 +589,8 @@ export default {
   'daily.youBlackHint': "rakip önce oynar",
   'daily.youWhite': "Beyazla oynuyorsun",
   'daily.youWhiteHint': "önce sen oynarsın",
+  'daily.goalKing': "Hedef: rakip şahı al",
+  'daily.goalKingHint': "Şah ve mat yok — sadece şahı al",
   'daily.you': "Sen",
   'daily.playToSee': "Sıranı görmek için oyna",
   'daily.clearToSee': "Sıranı görmek için geç",

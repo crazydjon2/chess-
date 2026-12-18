@@ -589,6 +589,8 @@ export default {
   'daily.youBlackHint': "对手先走",
   'daily.youWhite': "你执白",
   'daily.youWhiteHint': "你先走",
+  'daily.goalKing': "目标：吃掉敌方的王",
+  'daily.goalKingHint': "没有将军和将死，吃掉即胜",
   'daily.you': "你",
   'daily.playToSee': "参与即可看到名次",
   'daily.clearToSee': "通过即可看到名次",

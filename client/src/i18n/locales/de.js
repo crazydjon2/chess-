@@ -589,6 +589,8 @@ export default {
   'daily.youBlackHint': "der Gegner beginnt",
   'daily.youWhite': "Du spielst Weiß",
   'daily.youWhiteHint': "du beginnst",
+  'daily.goalKing': "Ziel: den gegnerischen König schlagen",
+  'daily.goalKingHint': "Kein Schach, kein Matt — einfach schlagen",
   'daily.you': "Du",
   'daily.playToSee': "Spiel, um deinen Platz zu sehen",
   'daily.clearToSee': "Schaff es, um deinen Platz zu sehen",

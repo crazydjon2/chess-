@@ -589,6 +589,8 @@ export default {
   'daily.youBlackHint': "o rival joga primeiro",
   'daily.youWhite': "Você joga de brancas",
   'daily.youWhiteHint': "você joga primeiro",
+  'daily.goalKing': "Objetivo: capturar o rei rival",
+  'daily.goalKingHint': "Sem xeque nem mate — é só capturá-lo",
   'daily.you': "Você",
   'daily.playToSee': "Jogue para ver sua posição",
   'daily.clearToSee': "Conclua para ver sua posição",

@@ -271,6 +271,10 @@ export function DailyRulesModal({ spec, onClose, startLabel, board = true }) {
         <div className="dl-brief-body ui-scroll">
           {(board === 'always' || (board && !narrow)) && <figure className="dl-board"><MiniBoard spec={spec} cell={cell} /></figure>}
           <div className="dl-brief-side">
+            <div className="dl-cond dl-goal">
+              <span className="dl-cond-ic"><Piece type="king" color={dailyPlayer(spec) === 'black' ? 'white' : 'black'} size={28} center thin /></span>
+              <span className="dl-cond-text"><b>{t('daily.goalKing')}</b><span>{t('daily.goalKingHint')}</span></span>
+            </div>
             <DayConditions spec={spec} />
             <div className="dl-cap">{t('daily.howScored')}</div>
             <ScoreRules spec={spec} />

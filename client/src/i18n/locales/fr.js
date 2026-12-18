@@ -589,6 +589,8 @@ export default {
   'daily.youBlackHint': "l’adversaire commence",
   'daily.youWhite': "Tu joues les blancs",
   'daily.youWhiteHint': "tu commences",
+  'daily.goalKing': "But : prendre le roi adverse",
+  'daily.goalKingHint': "Ni échec ni mat — il suffit de le prendre",
   'daily.you': "Toi",
   'daily.playToSee': "Joue pour voir ta place",
   'daily.clearToSee': "Réussis pour voir ta place",

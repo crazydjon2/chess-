@@ -589,6 +589,8 @@ export default {
   'daily.youBlackHint': "rywal zaczyna",
   'daily.youWhite': "Grasz białymi",
   'daily.youWhiteHint': "zaczynasz",
+  'daily.goalKing': "Cel: zbij wrogiego króla",
+  'daily.goalKingHint': "Bez szacha i mata — po prostu go zbij",
   'daily.you': "Ty",
   'daily.playToSee': "Zagraj, by zobaczyć swoje miejsce",
   'daily.clearToSee': "Ukończ, by zobaczyć swoje miejsce",

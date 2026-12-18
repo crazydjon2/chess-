@@ -591,6 +591,8 @@ export default {
   'daily.youBlackHint': "соперник ходит первым",
   'daily.youWhite': "Ты за белых",
   'daily.youWhiteHint': "ты ходишь первым",
+  'daily.goalKing': "Цель — взять короля врага",
+  'daily.goalKingHint': "Шаха и мата нет — просто сруби его",
   'daily.you': "Ты",
   'daily.playToSee': "Сыграй — и увидишь своё место",
   'daily.clearToSee': "Пройди — и увидишь своё место",

@@ -589,6 +589,8 @@ export default {
   'daily.youBlackHint': "相手が先手",
   'daily.youWhite': "あなたは白番",
   'daily.youWhiteHint': "あなたが先手",
+  'daily.goalKing': "目標：敵のキングを取る",
+  'daily.goalKingHint': "チェックもメイトもなし。取れば勝ち",
   'daily.you': "あなた",
   'daily.playToSee': "プレイすると順位が表示されます",
   'daily.clearToSee': "クリアすると順位が表示されます",
