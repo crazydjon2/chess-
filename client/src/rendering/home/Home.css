@@ -594,3 +594,27 @@
 .hm-day .dl-dhead .hm-clock-ic { display: none; }
 .hm-formula-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .hm-formula-head .dl-help { transform: scale(0.85); transform-origin: right center; }
+
+/* ── short landscape window (portal iframe 800×450+, phone sideways):
+   header tighter, the day card (board + compact conditions) on the left,
+   Play and the mini standings on the right — all on one screen ── */
+.hm.short { padding: 8px 20px 12px; }
+.hm.short .hm-top { height: 46px; }
+.hm.short .hm-main { padding-top: 10px; }
+.hm-daily.short { flex-direction: row; align-items: stretch; gap: 14px; }
+.hm-daily.short .hm-side { flex: 0 0 min(300px, 38%); gap: 10px; }
+.hm-day.short { padding: 12px; gap: 10px; border-radius: 18px; }
+.hm-day.short .dl-dhead { gap: 10px; }
+.hm-day.short .dl-dhead h2 { font-size: 19px; white-space: nowrap; }
+.hm-day.short .dl-mark { --s: 34px !important; }
+.hm-day.short .hm-day-body { gap: 14px; align-items: center; flex: 1; min-height: 0; }
+.hm-day.short .hm-day-side { flex: 1; min-width: 0; }
+.hm-day.short .dl-cc { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 38px; }
+.hm-day.short .dl-cc li > span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: normal; font-size: 12.5px; line-height: 1.15; }
+.hm-day.short .hm-formula-btn .dl-formula { flex-wrap: nowrap; }
+.hm-daily.short .hm-you { padding: 12px; gap: 10px; }
+.hm-daily.short .hm-you-top .dl-att { --a: 28px; }
+.hm-daily.short .hm-play { height: 54px; font-size: 17px; }
+.hm-daily.short .hm-share { width: 54px; height: 54px; }
+.hm-daily.short .hm-stand.mini { padding: 10px 12px; gap: 6px; }
+.hm-daily.short .hm-stand.mini .hm-stand-empty.hint { display: none; }

@@ -6,6 +6,7 @@ import { IconBack, IconChevron, IconKey, IconPlus, IconRefresh } from './ui/Icon
 import Modal from './ui/Modal'
 import NamePlate from './NamePlate'
 import { DiscordNudge } from './ui/Discord'
+import { IS_PORTAL } from '../portal'
 import './PlayOnlineMenu.css'
 
 const CODE_LEN = 5
@@ -116,7 +117,7 @@ export default function PlayOnlineMenu({
           {rooms.length === 0 && (
             <div className="po-empty">
               {t(roomsLoading ? 'lobby.searching' : 'lobby.none')}
-              {!roomsLoading && <div className="po-empty-dc"><DiscordNudge /></div>}
+              {!roomsLoading && !IS_PORTAL && <div className="po-empty-dc"><DiscordNudge /></div>}
             </div>
           )}
           <div className="po-grid">

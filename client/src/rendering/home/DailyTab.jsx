@@ -6,7 +6,7 @@ import { MiniBoard, DayHead, DayConditions, ScoreFormula, ScoreRules, HelpTip, D
 import { Attempts, Avatar, BotTag, Medal, ShareButton, IconShare, Flame } from '../daily/DailyBits'
 import { clockParts } from '../daily/dailyApi'
 import { IconChevron, IconPodium } from '../ui/Icons'
-import { dayState, nearMe, nextUp } from './homeUtil'
+import { dayState, nearMe, nextUp, isShort } from './homeUtil'
 import { StreakWeekRow, StatTiles } from './Stats'
 
 // An hourglass whose sand runs out, then it flips (CSS, every 6 s).
@@ -47,6 +47,7 @@ const BOX_N = 8
 function boxFor(layout, vp) {
   // phone: the board leads the card, centred above the conditions
   if (layout === 'phone') return Math.max(200, Math.min(vp.w - 60, Math.round(vp.h * 0.36), 300))
+  if (layout === 'short') return Math.max(150, Math.min(vp.h - 215, Math.round(vp.w * 0.34), 320))
   if (layout === 'tab') {
     const byW = Math.floor((vp.w - 48 - 40 - 360) / BOX_N)
     const byH = Math.floor((vp.h - 650) / BOX_N)
@@ -84,17 +85,19 @@ function DaySide({ spec }) {
 function DayCard({ data, layout, vp, onRules }) {
   const spec = data.spec
   const phone = layout === 'phone'
+  const short = layout === 'short'
+  const compact = phone || short
   const box = boxFor(layout, vp)
   const cell = cellFor(layout, vp, spec, box)
   return (
     <section className={`hm-panel hm-day ${layout}`} style={{ '--day-c': dayColor(spec.number) }} data-testid="home-day">
-      <DayHead spec={spec} short={phone} right={phone ? null : <Countdown ms={data.nextInMs} />}
-        sub={phone ? <span className="hm-head-clock"> · <Hourglass size={13} /><Countdown ms={data.nextInMs} label={false} className="inline" /></span> : null} />
+      <DayHead spec={spec} short={compact} right={compact ? null : <Countdown ms={data.nextInMs} />}
+        sub={compact ? <span className="hm-head-clock"> · <Hourglass size={13} /><Countdown ms={data.nextInMs} label={false} className="inline" /></span> : null} />
       <div className="hm-day-body">
         <div className="hm-day-board" style={{ width: box, height: box }}>
           <MiniBoard spec={spec} cell={cell} />
         </div>
-        {phone ? (
+        {compact ? (
           <div className="hm-day-side"><DayConditions spec={spec} compact /></div>
         ) : (
           // the invisible twin is the side as tall as any day makes it (MAX_MODS
@@ -105,7 +108,7 @@ function DayCard({ data, layout, vp, onRules }) {
           </div>
         )}
       </div>
-      {phone && (
+      {compact && (
         <button className="hm-formula hm-formula-btn" onClick={onRules} data-testid="home-rules">
           <span className="hm-formula-cap">{t('daily.pointsForWin')}</span>
           <ScoreFormula spec={spec} labels={false} />
@@ -298,6 +301,18 @@ export default function DailyTab({ data, layout, vp, onPlay, onOpenRating, onOpe
   // says today's board is really still being built
   if (!data) return <div className="hm-loading">…</div>
   if (!data.spec) return <div className="hm-loading">{t('daily.loading')}</div>
+  if (layout !== 'phone' && isShort(vp)) {
+    return (
+      <div className="hm-daily short">
+        <DayCard data={data} layout="short" vp={vp} onRules={() => setRules(true)} />
+        <div className="hm-col hm-side">
+          <YourDay data={data} onPlay={onPlay} layout="tab" />
+          <StandingsMini data={data} onOpenRating={onOpenRating} />
+        </div>
+        {rules && <DailyRulesModal spec={data.spec} onClose={() => setRules(false)} startLabel={null} board={false} />}
+      </div>
+    )
+  }
   return (
     <div className={`hm-daily ${layout}`}>
       <DayCard data={data} layout={layout} vp={vp} onRules={() => setRules(true)} />

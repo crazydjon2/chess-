@@ -4,6 +4,7 @@ import { SettingsButton } from './Settings'
 import { Piece } from '../skins/Piece'
 import { IconBack, IconLink, IconGlobe, IconLock, IconCheck } from './ui/Icons'
 import { track } from '../analytics'
+import { IS_PORTAL } from '../portal'
 import './WaitingRoom.css'
 
 function useElapsed(running) {
@@ -68,6 +69,12 @@ export default function WaitingRoom({ room, errorMsg, onLeave, onStart }) {
   async function shareLink() {
     if (!code) return
     track(quick ? 'share_quick' : 'share_friend')
+    // On a portal a link would lead to the copy on mischess.com: hand out
+    // the room code instead (the menu's "join by code" field takes it).
+    if (IS_PORTAL) {
+      if (await copyText(code)) { setCopied(true); setTimeout(() => setCopied(false), 1800) }
+      return
+    }
     const url = `${window.location.origin}/room/${code}`
     const touch = window.matchMedia?.('(pointer: coarse)').matches
     if (touch && navigator.share) {
@@ -104,7 +111,9 @@ export default function WaitingRoom({ room, errorMsg, onLeave, onStart }) {
           )}
           <button className={`ui-btn ${quick ? '' : 'primary big '}wr-copy`} onClick={shareLink} disabled={!code} data-testid="share-link">
             {copied ? <IconCheck size={20} /> : <IconLink />}
-            {t(copied ? 'wait.linkCopied' : quick ? 'wait.inviteFriend' : 'wait.sendLink')}
+            {IS_PORTAL
+              ? t(copied ? 'wait.codeCopied' : quick ? 'wait.inviteFriend' : 'wait.code')
+              : t(copied ? 'wait.linkCopied' : quick ? 'wait.inviteFriend' : 'wait.sendLink')}
           </button>
         </section>
 

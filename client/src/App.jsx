@@ -60,7 +60,9 @@ export default function App() {
   const [patchNotesOpen, setPatchNotesOpen] = useState(false)
 
   // Funnel step: reached the online screen (browser or a room via invite link).
-  useEffect(() => { if (mode === 'online') track('online_open') }, [mode])
+  // The daily challenge also lives under 'online' but has its own funnel.
+  const dailyPath = location.pathname === '/daily'
+  useEffect(() => { if (mode === 'online' && !dailyPath) track('online_open') }, [mode, dailyPath])
   // Which door into it: the "С другом" screen or the AI dialog ("Найти
   // соперника" is counted by the server as quick_search).
   useEffect(() => {

@@ -15,6 +15,10 @@ export function useViewport() {
 // desk: header with every button, two columns. tab: compact header, stacked
 // day card. phone: bottom nav, everything compact.
 export const layoutOf = ({ w }) => (w >= 1100 ? 'desk' : w >= 700 ? 'tab' : 'phone')
+// A short landscape window (a game portal's iframe, 800×450 and up, or a
+// phone held sideways): the daily goes side by side so the Play button is on
+// screen without scrolling.
+export const isShort = ({ w, h }) => w >= 700 && w < 1100 && h < 620
 
 // Where I am today: a fresh day, an attempt waiting in its room, won (and
 // can still improve), only lost so far, or all attempts used.

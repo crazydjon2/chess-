@@ -108,6 +108,19 @@ describe('analytics', () => {
     expect(html).toContain('Europe/Berlin') // time zone table
     expect(html).toMatch(/<td>Europe<\/td>/) // region table
   })
+
+  it('funnel report leads with the daily challenge and leaves bots out', () => {
+    a.ingest({ vid: VID, events: ['visit', 'daily_open'], meta: { source: 'tiktok' } }, 'Mozilla/5.0 (iPhone) Safari')
+    a.track(VID, 'daily_match_start')
+    a.ingest({ vid: 'headless0001', events: ['visit', 'daily_open'], meta: { source: 'crawlsrc' } }, 'Mozilla/5.0 HeadlessChrome/159')
+    a.ingest({ vid: 'devtest00001', events: ['visit'], meta: { source: 'devtest' } }, 'Mozilla/5.0 Chrome')
+    const html = buildFunnelReport(db, { days: 7, now: Date.parse(`${day}T12:00:00Z`) })
+    expect(html.indexOf('Испытание дня')).toBeLessThan(html.indexOf('Онлайн 1 на 1'))
+    expect(html).toContain('отсеяно новых: 2')
+    expect(html).toMatch(/Открыли испытание дня<\/td><td[^>]*>1</)
+    expect(html).toContain('tiktok')
+    expect(html).not.toContain('crawlsrc')
+  })
 })
 
 describe('rateLimiter', () => {

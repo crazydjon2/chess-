@@ -561,7 +561,7 @@
 @keyframes rs-spin { to { transform: rotate(360deg); } }
 
 /* ── Portrait / narrow: stacked layout ──────────────────────────────── */
-@media (orientation: portrait), (max-width: 900px) {
+@media (orientation: portrait), (max-width: 699px), (max-width: 900px) and (min-height: 600px) {
   .mx-screen { padding: 16px 16px 0; }
   .mx-header { grid-template-columns: auto minmax(0, 1fr) auto; }
   .mx-pill { justify-self: center; }
@@ -653,7 +653,24 @@
   .mx-body { grid-template-columns: 260px minmax(0, 1fr) 260px; column-gap: 16px; }
   .mx-screen { padding: 16px 16px 0; }
 }
-@media (orientation: landscape) and (min-width: 901px) and (max-height: 760px) {
+/* Short and narrow landscape (a game portal's 800×450 iframe, a phone held
+   sideways): still three columns — stacking leaves the board no height */
+@media (orientation: landscape) and (min-width: 700px) and (max-width: 900px) and (max-height: 599px) {
+  .mx-body { grid-template-columns: 200px minmax(0, 1fr) 200px; column-gap: 10px; }
+  .mx-screen { padding: 8px 10px 0; }
+  /* the header is too narrow for logo + day pill + points */
+  .mx-logo { display: none; }
+  .mx-header { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; }
+  .mx-pill { justify-self: center; min-width: 0; }
+  .pc-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  /* no room for the history between the two player cards */
+  .mx-body > .mx-log { display: none; }
+  /* the side column is narrow: the action button gets its own full row */
+  .pc-recruit { flex-wrap: wrap; gap: 8px; }
+  .pc-action { margin-left: 0; flex: 1 0 100%; }
+  .pc-action .ui-btn { width: 100%; min-width: 0; height: 40px; }
+}
+@media (orientation: landscape) and (min-width: 700px) and (max-height: 760px) {
   .mx-header { height: 46px; }
   .mx-body { margin-top: 12px; padding-bottom: 14px; row-gap: 12px; }
   .pc-card { padding: 10px; gap: 8px; }
@@ -663,7 +680,7 @@
 
 /* ── Battle extras ──────────────────────────────────────────────────── */
 .portrait-only { display: none !important; }
-@media (orientation: portrait), (max-width: 900px) {
+@media (orientation: portrait), (max-width: 699px), (max-width: 900px) and (min-height: 600px) {
   .portrait-only { display: inline-flex !important; }
 }
 .bt-log-ic { font-size: 24px; line-height: 1; font-weight: 700; }
@@ -710,7 +727,7 @@
 
 /* Dark pieces on dark rows (journal, chips, captures): lift the outline. */
 .jr-row .pz-glyph.black, .pc-caps .pz-glyph.black, .cd-panel-head .pz-glyph.black { --pz-line: var(--c-text-dim); }
-@media (orientation: portrait), (max-width: 900px) {
+@media (orientation: portrait), (max-width: 699px), (max-width: 900px) and (min-height: 600px) {
   .pc-name-wrap { flex: 0 1 auto; }
   .pc-name { -webkit-line-clamp: 1; white-space: nowrap; display: block; text-overflow: ellipsis; max-width: 40vw; }
 }
@@ -725,7 +742,7 @@
 /* Narrow headers: the pill shrinks first, the battle hides the logo. */
 .mx-pill { min-width: 0; overflow: hidden; }
 .mx-pill-board { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-@media (orientation: portrait), (max-width: 900px) {
+@media (orientation: portrait), (max-width: 699px), (max-width: 900px) and (min-height: 600px) {
   .mx-screen.battle .mx-logo, .mx-screen.sandbox .mx-logo { display: none; }
 }
 @media (max-width: 600px) {
@@ -795,7 +812,7 @@
 
 /* Portrait: every part around the board keeps ONE height in recruit and
    battle (and with a card armed), so the board never shifts between them. */
-@media (orientation: portrait), (max-width: 900px) {
+@media (orientation: portrait), (max-width: 699px), (max-width: 900px) and (min-height: 600px) {
   .mx-tray-strip { min-height: 132px; align-items: flex-start; }
   .bt-armed {
     position: absolute;

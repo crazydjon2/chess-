@@ -8,6 +8,7 @@ import RoundSummary, { resultLine } from './rendering/RoundSummary'
 import ResultModal, { ResultBeat, resultBeat, useRevealAfter } from './rendering/match/ResultModal'
 import { BoardIntroKey } from './rendering/board/boardIntro'
 import { DiscordNudge } from './rendering/ui/Discord'
+import { IS_PORTAL } from './portal'
 import { SettingsButton } from './rendering/Settings'
 import { IconFlag, IconExit } from './rendering/ui/Icons'
 import { Piece } from './skins/Piece'
@@ -897,7 +898,7 @@ export default function OnlineApp({ onExit }) {
               banner={opponentLeft
                 ? { tone: 'muted', color: oppColor, text: t('online.opponentLeft') }
                 : !rematch[myColor] && rematch[oppColor] ? { tone: 'offer', color: oppColor, text: t('online.rematchOffer', { name: names[oppColor] }) } : null}
-              footer={<DiscordNudge />}
+              footer={IS_PORTAL ? null : <DiscordNudge />}
             />
           )}
         </GameView>

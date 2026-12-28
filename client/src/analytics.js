@@ -54,7 +54,7 @@ export function track(event) {
 function source() {
   try {
     const p = new URLSearchParams(location.search)
-    const utm = p.get('utm_source') || p.get('ref')
+    const utm = p.get('utm_source') || p.get('ref') || p.get('portal')
     if (utm) return utm.toLowerCase()
     if (document.referrer) {
       const host = new URL(document.referrer).hostname.replace(/^www\./, '')

@@ -14,7 +14,7 @@ import { FeedbackButton, FeedbackModal } from '../Feedback'
 import NamePlate, { RenameModal, initialOf } from '../NamePlate'
 import { Flame } from '../daily/DailyBits'
 import { useDailyData } from '../daily/dailyApi'
-import { useViewport, layoutOf } from './homeUtil'
+import { useViewport, layoutOf, isShort } from './homeUtil'
 import { StatsContent } from './Stats'
 import DailyTab from './DailyTab'
 import RatingTab from './RatingTab'
@@ -131,7 +131,7 @@ export default function Home({ tab = 'daily', onTab, onPlayDaily, onQuickMatch, 
   )
 
   return (
-    <div className={`hm ${layout} tab-${tab}`}>
+    <div className={`hm ${layout} tab-${tab}${layout !== 'phone' && isShort(vp) ? ' short' : ''}`}>
       <header className="hm-top">
         <h1 className="hm-logo"><b>MIS</b>CHESS</h1>
         {layout !== 'phone' && nav}
