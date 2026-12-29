@@ -27,6 +27,7 @@ import { createAnalytics, rateLimiter, isVid } from './analytics.js'
 import { createFeedback } from './feedback.js'
 import { mountAdmin } from './admin.js'
 import { notifyEnabled, notifyAdmins, searchMessage } from './notify.js'
+import { createTgBot, HOOK_PATH } from './tgBot.js'
 
 setBotHook(onRoomUpdate)
 
@@ -216,6 +217,15 @@ app.get('/api/daily', (req, res) => {
     history: req.query.history ? daily.history(vid, today) : undefined,
   })
 })
+
+// Telegram bot welcome card (tgBot.js); off without TG_BOT_TOKEN.
+const tgBot = createTgBot({ dayNumber: () => dayNumber(dayKey()) })
+if (tgBot) {
+  app.post(HOOK_PATH, express.json({ limit: '64kb' }), (req, res) => {
+    res.status(tgBot.handle(req.get('x-telegram-bot-api-secret-token'), req.body) ? 200 : 401).end()
+  })
+  tgBot.setup()
+}
 
 const feedbackLimit = rateLimiter(5, 10 * 60_000)
 app.post('/api/feedback', textBody('16kb'), (req, res) => {
