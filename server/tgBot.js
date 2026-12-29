@@ -12,6 +12,7 @@ const APP_URL = `${SITE}/?portal=telegram`
 const PHOTO_URL = `${SITE}/og-daily.png`
 // Second row under the welcome card.
 const SOCIAL = [
+  ['YouTube', 'https://www.youtube.com/@playmischess'],
   ['TikTok', 'https://www.tiktok.com/@playmischess'],
   ['Instagram', 'https://www.instagram.com/playmischess'],
   ['Discord', 'https://discord.gg/95Pfz2uJFk'],
@@ -33,13 +34,14 @@ export function welcomeFor(message, dayNo) {
   const caption = [
     head,
     '',
-    'A new chess board every day, the same one for everyone.',
+    'Chess, but the cards break the rules 🃏',
+    'A new board drops every day, the same one for the whole world 🌍',
     '',
     '💰 Buy your army',
-    '🃏 Break the rules with cards',
-    '👑 Take the king in 5 tries',
+    '☄️ Drop a meteor, lay a freeze trap, shield your rook',
+    '👑 Take the enemy king in 5 tries',
     '',
-    challenge ? 'A friend sent you their score. Can you beat it? 👇' : "Today's board is waiting 👇",
+    challenge ? 'A friend sent you their score. Can you beat it? 👇' : "Today's board is waiting. Top the leaderboard 🏆👇",
   ].join('\n')
   return {
     chat_id: message.chat.id,
@@ -49,7 +51,8 @@ export function welcomeFor(message, dayNo) {
     reply_markup: {
       inline_keyboard: [
         [{ text: challenge ? '⚔️ Beat their score' : "▶️ Play today's board", web_app: { url } }],
-        SOCIAL.map(([text, url]) => ({ text, url })),
+        SOCIAL.slice(0, 2).map(([text, url]) => ({ text, url })),
+        SOCIAL.slice(2).map(([text, url]) => ({ text, url })),
       ],
     },
   }
