@@ -382,6 +382,9 @@ export default {
   'feedback.placeholder': "バグ、アイデア、不満など何でもどうぞ",
   'feedback.send': "送信",
   'feedback.thanks': "ありがとう！必ず読みます。",
+  "consent.text": "匿名のプレイ統計はゲームバランスの調整に役立ちます。",
+  "consent.no": "いいえ",
+  "consent.ok": "OK",
   'feedback.error': "送信できませんでした。もう一度お試しください。",
 
   // daily challenge

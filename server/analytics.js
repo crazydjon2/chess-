@@ -75,24 +75,30 @@ export function createAnalytics(db, { now = () => Date.now() } = {}) {
   const bump = db.prepare('INSERT INTO daily (day, vid, event) VALUES (?, ?, ?) ON CONFLICT(day, vid, event) DO UPDATE SET n = n + 1')
   const addVisitor = db.prepare('INSERT OR IGNORE INTO visitors (vid, first_day, source, lang, device, ua, tz) VALUES (?, ?, ?, ?, ?, ?, ?)')
 
+  // Visitors who declined the stats notice (portal build, client/src/consent.js):
+  // their sockets say so on connect, so memory is enough.
+  const optedOut = new Set()
+  function optOut(vid) { if (isVid(vid)) optedOut.add(vid) }
+
   const addWait = db.prepare('INSERT INTO waits (day, vid, kind, visibility, rooms_seen, started_at, wait_ms, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
 
   // w = { vid, kind, visibility?, roomsSeen?, startedAt } — the wait ends now with `outcome`.
   function wait(w, outcome) {
+    if (optedOut.has(w.vid)) return
     try {
       addWait.run(today(w.startedAt), isVid(w.vid) ? w.vid : null, w.kind, w.visibility ?? null, w.roomsSeen ?? null, w.startedAt, Math.max(0, now() - w.startedAt), outcome)
     } catch (e) { console.error('[analytics]', e.message) }
   }
 
   function track(vid, event) {
-    if (!isVid(vid)) return
+    if (!isVid(vid) || optedOut.has(vid)) return
     try { bump.run(today(now()), vid, event) } catch (e) { console.error('[analytics]', e.message) }
   }
 
   // Body of POST /api/e: { vid, events: string[], meta?: { source, lang, device, tz } }
   // ua = the request's User-Agent header (stored only for a visitor's first visit).
   function ingest(body, ua = '') {
-    if (!body || !isVid(body.vid) || !Array.isArray(body.events)) return false
+    if (!body || !isVid(body.vid) || !Array.isArray(body.events) || optedOut.has(body.vid)) return false
     const events = body.events.filter(e => CLIENT_EVENTS.has(e)).slice(0, 20)
     if (!events.length) return false
     try {
@@ -111,7 +117,7 @@ export function createAnalytics(db, { now = () => Date.now() } = {}) {
     return true
   }
 
-  return { track, ingest, wait }
+  return { track, ingest, wait, optOut }
 }
 
 // Tiny fixed-window limiter per key (IP) — keeps one abusive client from

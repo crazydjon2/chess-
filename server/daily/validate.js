@@ -110,19 +110,25 @@ export function tuneBudget(day, { log = () => {} } = {}) {
   return null
 }
 
-// The day for `key`: the first candidate attempt that turns out winnable.
-export function buildDay(key, { maxAttempts = 6, log = () => {} } = {}) {
-  let last = null, played = 0
-  // a skipped candidate (open king) doesn't use up one of the played attempts
-  for (let attempt = 0; played < maxAttempts && attempt < maxAttempts * 4; attempt++) {
-    const day = generateCandidate(key, attempt)
-    const shot = openShot(day)
-    if (shot) { log(`[daily] ${key} attempt ${attempt}: king open to a ${shot.type} on ${shot.square}, skipped`); continue }
-    last = day; played++
-    log(`[daily] ${key} attempt ${attempt}: ${day.board.id} ${day.board.cols}x${day.board.rows}, ${day.enemy.archetype}, mods ${day.mods.map(m => m.id).join('+')}`)
-    const tuned = tuneBudget(day, { log })
-    if (tuned) return { ...tuned, attempt }
+// The day for `key`: the first candidate that turns out winnable. First the
+// day's own theme and modifiers on different boards; if the AI can't win any
+// of them the deal itself is too hard, so other themes and modifiers follow.
+export function buildDay(key, { maxAttempts = 6, log = () => {}, tune = tuneBudget } = {}) {
+  let last = null, attempt = 0
+  for (const swapping of [false, true]) {
+    // a skipped candidate (open king) doesn't use up one of the played attempts
+    for (let played = 0, n = 1; played < maxAttempts && n <= maxAttempts * 4; n++, attempt++) {
+      const swap = swapping ? n : 0
+      const day = { ...generateCandidate(key, attempt, swap), attempt, ...(swap && { swap }) }
+      const shot = openShot(day)
+      if (shot) { log(`[daily] ${key} attempt ${attempt}: king open to a ${shot.type} on ${shot.square}, skipped`); continue }
+      last = day; played++
+      log(`[daily] ${key} attempt ${attempt}: ${day.board.id} ${day.board.cols}x${day.board.rows}, ${day.enemy.archetype}, mods ${day.mods.map(m => m.id).join('+')}`)
+      const tuned = tune(day, { log })
+      if (tuned) return tuned
+    }
   }
   // Nothing passed — ship the last candidate with the most generous budget.
-  return { ...withBudget(last ?? generateCandidate(key, 0), BUDGET_FACTORS.at(-1)), attempt: maxAttempts - 1, unvalidated: true }
+  // service.js logs it: nobody has shown this day can be won.
+  return { ...withBudget(last ?? generateCandidate(key, 0), BUDGET_FACTORS.at(-1)), unvalidated: true }
 }

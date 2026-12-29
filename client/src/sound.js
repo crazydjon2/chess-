@@ -28,16 +28,16 @@
 //   win/lose — you won / lost the round (RoundSummary) or the match
 //   yourTurn — the opponent just acted and it's now your move
 const SOUND_FILES = {
-  select: '/sounds/select.wav',
-  move:   '/sounds/move.wav',
-  get:    '/sounds/get.wav',
-  lost:   '/sounds/lost.wav',
-  win:    '/sounds/win.mp3',
-  lose:   '/sounds/lose.mp3',
-  click:  '/sounds/click.wav',
-  card:   '/sounds/card.mp3',
-  buy:    '/sounds/get.wav',
-  // yourTurn: '/sounds/your-turn.wav',
+  select: `${import.meta.env.BASE_URL}sounds/select.wav`,
+  move:   `${import.meta.env.BASE_URL}sounds/move.wav`,
+  get:    `${import.meta.env.BASE_URL}sounds/get.wav`,
+  lost:   `${import.meta.env.BASE_URL}sounds/lost.wav`,
+  win:    `${import.meta.env.BASE_URL}sounds/win.mp3`,
+  lose:   `${import.meta.env.BASE_URL}sounds/lose.mp3`,
+  click:  `${import.meta.env.BASE_URL}sounds/click.wav`,
+  card:   `${import.meta.env.BASE_URL}sounds/card.mp3`,
+  buy:    `${import.meta.env.BASE_URL}sounds/get.wav`,
+  // yourTurn: `${import.meta.env.BASE_URL}sounds/your-turn.wav`,
 }
 
 const MUTE_KEY = 'chessplus_sound_muted'

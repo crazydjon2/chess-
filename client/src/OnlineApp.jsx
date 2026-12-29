@@ -302,7 +302,7 @@ export default function OnlineApp({ onExit }) {
     // A daily room lives at /daily — that's the address worth sharing.
     // Already there: leave the history entry alone — the match may have arrived
     // before this reply and put its back-guard on it (see dailyGuard).
-    if (res.daily) { if (window.location.pathname !== '/daily') navigate('/daily', { replace: true }) }
+    if (res.daily) { if (location.pathname !== '/daily') navigate('/daily', { replace: true }) }
     else navigate(`/room/${res.code}`, { replace: urlCode === res.code })
   }
 

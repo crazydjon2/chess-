@@ -291,6 +291,9 @@ io.on('connection', (socket) => {
   // Anonymous analytics id from client/src/analytics.js (io auth payload);
   // rooms.js copies it onto the seat this socket takes.
   socket.data.vid = isVid(socket.handshake.auth?.vid) ? socket.handshake.auth.vid : null
+  // Declined the stats notice (portal build): no analytics for this visitor.
+  if (socket.handshake.auth?.nt) analytics?.optOut(socket.data.vid)
+  socket.on('no_track', () => analytics?.optOut(socket.data.vid))
 
   // ── Lobby browser ────────────────────────────────────────────────────
   // Subscribing returns the current list immediately AND registers for

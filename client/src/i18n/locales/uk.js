@@ -382,6 +382,9 @@ export default {
   'feedback.placeholder': "Баг, ідея, що дратує — пишіть як є",
   'feedback.send': "Надіслати",
   'feedback.thanks': "Дякуємо! Прочитаємо.",
+  "consent.text": "Анонімна статистика ігор допомагає з балансом.",
+  "consent.no": "Ні, дякую",
+  "consent.ok": "OK",
   'feedback.error': "Не надіслалося. Спробуйте ще раз.",
 
   // daily challenge

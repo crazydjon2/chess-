@@ -382,6 +382,9 @@ export default {
   'feedback.placeholder': "Bug、想法、不爽的地方——直接说",
   'feedback.send': "发送",
   'feedback.thanks': "谢谢！我们会看的。",
+  "consent.text": "匿名对局统计帮助我们平衡游戏。",
+  "consent.no": "不用了",
+  "consent.ok": "好",
   'feedback.error': "发送失败，请重试。",
 
   // daily challenge

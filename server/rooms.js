@@ -242,7 +242,7 @@ export function findDailyRoom(vid, dayId) {
 // (only how many), and the validation internals stay on the server.
 export function publicDailySpec(spec) {
   if (!spec) return spec
-  const { mines, aiScores, attempt, unvalidated, ...rest } = spec
+  const { mines, aiScores, attempt, swap, unvalidated, ...rest } = spec
   return { ...rest, mineCount: mines?.length ?? 0 }
 }
 function emitEvent(room, name) {

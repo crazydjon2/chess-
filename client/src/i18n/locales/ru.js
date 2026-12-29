@@ -384,6 +384,9 @@ export default {
   'feedback.placeholder': "Баг, идея, что бесит — пишите как есть",
   'feedback.send': "Отправить",
   'feedback.thanks': "Спасибо! Прочитаем.",
+  "consent.text": "Анонимная статистика игр помогает с балансом.",
+  "consent.no": "Нет, спасибо",
+  "consent.ok": "OK",
   'feedback.error': "Не отправилось. Попробуйте ещё раз.",
 
   // daily challenge

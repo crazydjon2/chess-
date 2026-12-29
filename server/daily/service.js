@@ -210,6 +210,8 @@ export function createDailyService({ db = null, build = null, log = console.log,
       const full = { ...spec, id: key, number: dayNumber(key) }
       store.putSpec(key, full)
       log(`[daily] built ${key} (#${full.number}) in ${((Date.now() - t) / 1000).toFixed(1)}s, budget ${full.budget}`)
+      if (full.swap) log(`[daily] ${key}: the day's own theme and modifiers were too hard for the AI, replaced with ${full.enemy.archetype}, ${full.mods.map(m => m.id).join('+')}`)
+      if (full.unvalidated) log(`[daily] WARNING ${key}: NOT VALIDATED, the AI won on no candidate; the day may be unwinnable and has no Rooky scores`)
       return store.getSpec(key)
     }).finally(() => building.delete(key))
     chain = p.catch(() => {})

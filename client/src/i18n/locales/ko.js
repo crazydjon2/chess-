@@ -382,6 +382,9 @@ export default {
   'feedback.placeholder': "버그, 아이디어, 불편한 점 — 편하게 적어 주세요",
   'feedback.send': "보내기",
   'feedback.thanks': "고마워요! 꼭 읽을게요.",
+  "consent.text": "익명 플레이 통계는 게임 밸런스에 도움이 돼요.",
+  "consent.no": "괜찮아요",
+  "consent.ok": "확인",
   'feedback.error': "전송 실패. 다시 시도해 주세요.",
 
   // daily challenge

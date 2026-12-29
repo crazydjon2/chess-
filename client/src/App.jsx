@@ -7,6 +7,7 @@ import PatchNotes from './rendering/PatchNotes'
 import Home from './rendering/home/Home'
 import MenuLayout from './rendering/MenuLayout'
 import PageTransition from './rendering/PageTransition'
+import StatsNotice from './rendering/StatsNotice'
 import { PATCH_NOTES } from './game/patchNotes'
 import { track } from './analytics'
 // last on purpose: hover/press feedback overrides the screens' own styles
@@ -118,6 +119,7 @@ export default function App() {
           </>
         )}
       </PageTransition>
+      <StatsNotice />
     </MenuLayout>
   )
 }

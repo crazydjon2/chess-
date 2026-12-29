@@ -8,7 +8,7 @@ import { CARD_DEFS } from '../../client/src/game/cards.js'
 import { mulberry32 } from '../../tools/balance/lib/rng.js'
 
 // Bump to have days that haven't started yet rebuilt (service.js ensureAhead).
-export const GENERATOR_VERSION = 9
+export const GENERATOR_VERSION = 10
 // Who plays the enemy army (bot.js BOT_LEVELS). Stored with the day, so a
 // change never hits a leaderboard that's already running.
 const BOT_LEVEL = 'strong'
@@ -197,8 +197,7 @@ export function themeFor(key) {
   return cur[idx % names.length]
 }
 
-function enemyArmy(rng, board, key) {
-  const archetype = themeFor(key)
+function enemyArmy(rng, board, archetype) {
   const tier = board.cols <= 6 ? 'S' : board.cols === 7 ? 'M' : 'L'
   const room = enemyHome(board).length - 1 - Math.floor(board.cols / 2) // leave the home a little air
   const pieces = rollArmy(rng, THEMES[archetype], tier, Math.max(2, room))
@@ -361,6 +360,23 @@ export function modsFor(key) {
   return modGroup(a) === modGroup(b) ? [a] : [a, b]
 }
 
+const neighbours = key => [-1, 1].map(dd => new Date(Date.parse(key + 'T00:00:00Z') + dd * DAY_MS).toISOString().slice(0, 10))
+
+// What the day is dealt: its theme and modifiers. `swap` > 0 deals the n-th
+// replacement instead, for a day whose own deal the AI can't win on any board
+// (validate.js): nothing from the day's own deal or its neighbours'.
+export function dealFor(key, swap = 0) {
+  const theme = themeFor(key), ids = modsFor(key)
+  const near = neighbours(key).flatMap(modsFor)
+  if (!swap) return { theme, ids, avoid: near }
+  const avoid = [...near, ...ids]
+  const themes = shuffled(mulberry32(hashSeed(`${key}#swapThemes`)), Object.keys(THEMES))
+    .filter(t => t !== theme && !neighbours(key).some(k => themeFor(k) === t))
+  const pool = shuffled(mulberry32(hashSeed(`${key}#swapMods${swap}`)), MOD_IDS.filter(m => !avoid.includes(m)))
+  const second = pool.find(m => modGroup(m) !== modGroup(pool[0]))
+  return { theme: themes[(swap - 1) % themes.length], ids: [pool[0], second], avoid }
+}
+
 // Worth of the enemy side in standard coins — the budget is a multiple of it.
 export function enemyValue(day) {
   let v = Object.values(day.enemy.placed).reduce((s, t) => s + (SHOP_PRICES[t] ?? 0), 0)
@@ -419,7 +435,8 @@ function turnRound(day) {
   }
 }
 
-export function generateCandidate(key, attempt = 0) {
+export function generateCandidate(key, attempt = 0, swap = 0) {
+  const deal = dealFor(key, swap)
   const rng = mulberry32(hashSeed(`${key}#${attempt}`))
   const board = pickBoard(rng)
   const day = {
@@ -427,7 +444,7 @@ export function generateCandidate(key, attempt = 0) {
     botLevel: BOT_LEVEL,
     id: key,
     board,
-    enemy: { ...enemyArmy(rng, board, key), cards: [] },
+    enemy: { ...enemyArmy(rng, board, deal.theme), cards: [] },
     prices: { ...SHOP_PRICES },
     cardCosts: Object.fromEntries(CARD_IDS.map(c => [c, CARD_DEFS[c].cost])),
     banned: { pieces: [], cards: [] },
@@ -447,13 +464,12 @@ export function generateCandidate(key, attempt = 0) {
     mods: [],
     budget: 0,
   }
-  const ids = modsFor(key).sort((a, b) => GROUP_ORDER.indexOf(modGroup(a)) - GROUP_ORDER.indexOf(modGroup(b)))
-  // neighbours' modifiers, so a stand-in never repeats yesterday or tomorrow
-  const near = [-1, 1].flatMap(dd => modsFor(new Date(Date.parse(key + 'T00:00:00Z') + dd * DAY_MS).toISOString().slice(0, 10)))
+  const ids = [...deal.ids].sort((a, b) => GROUP_ORDER.indexOf(modGroup(a)) - GROUP_ORDER.indexOf(modGroup(b)))
   for (const id of ids) {
     // can't apply on this board (e.g. a gorge through ruins) — another of
-    // the same group stands in; none fits → the day goes without it
-    const tries = [id, ...shuffled(rng, MOD_IDS.filter(m => modGroup(m) === modGroup(id) && !ids.includes(m) && !near.includes(m)))]
+    // the same group stands in (never one from yesterday or tomorrow); none
+    // fits → the day goes without it
+    const tries = [id, ...shuffled(rng, MOD_IDS.filter(m => modGroup(m) === modGroup(id) && !ids.includes(m) && !deal.avoid.includes(m)))]
     for (const used of tries) {
       const res = MODS[used][1](day, rng)
       if (res) { day.mods.push({ id: used, ...res }); break }

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { GENERATOR_VERSION, generateCandidate, withBudget, enemyValue, MOD_IDS, modsFor, modGroup, themeFor } from './generate.js'
+import { GENERATOR_VERSION, generateCandidate, withBudget, enemyValue, MOD_IDS, modsFor, modGroup, themeFor, dealFor } from './generate.js'
+import { buildDay } from './validate.js'
 import { createDailyService, streakOf, streakInfo, MAX_ATTEMPTS } from './service.js'
 import { createDailyMatch, tryDraftPick, tryDraftDone, applyRoundResult } from '../matchEngine.js'
 import { createDailyDraft, createDailyBattle, dailyScore, dailyPoints, dayNumber, SPEED_PAR } from '../../client/src/game/daily.js'
@@ -41,6 +42,41 @@ describe('daily generator', () => {
       expect(d.enemyValue).toBe(enemyValue(d))
       expect(d.banned.cards.some(c => d.freeCards.includes(c))).toBe(false)
     }
+  })
+})
+
+describe('a day too hard for the AI', () => {
+  const key = '2026-12-29'
+  const near = ['2026-12-28', '2026-12-30']
+
+  it('replacement deals share nothing with the day or its neighbours', () => {
+    for (const k of KEYS) for (let s = 1; s <= 24; s++) {
+      const around = [k, ...[-1, 1].map(d => new Date(Date.parse(k) + d * 86400000).toISOString().slice(0, 10))]
+      const { theme, ids } = dealFor(k, s)
+      expect(around.map(x => themeFor(x))).not.toContain(theme)
+      expect(modGroup(ids[0])).not.toBe(modGroup(ids[1]))
+      for (const id of ids) expect(around.flatMap(x => modsFor(x))).not.toContain(id)
+    }
+  })
+
+  it('gets another theme once its own boards all fail', () => {
+    const seen = []
+    const d = buildDay(key, { tune: c => { seen.push(c); return c.swap ? { ...withBudget(c, 1), aiScores: [40] } : null } })
+    expect(seen.filter(c => !c.swap)).toHaveLength(6)
+    expect(seen.filter(c => !c.swap).every(c => c.enemy.archetype === themeFor(key))).toBe(true)
+    expect([key, ...near].map(themeFor)).not.toContain(d.enemy.archetype)
+    expect(d.unvalidated).toBeUndefined()
+    expect(publicDailySpec(d).swap).toBeUndefined()
+  })
+
+  it('is shipped unvalidated, with a warning in the log, only when nothing passes', async () => {
+    let n = 0
+    const lines = []
+    const svc = createDailyService({ build: async k => buildDay(k, { tune: () => { n++; return null } }), log: (...a) => lines.push(a.join(' ')) })
+    const d = await svc.ensure(key)
+    expect(n).toBe(12)
+    expect(d).toMatchObject({ unvalidated: true, budgetFactor: 1.75 })
+    expect(lines.some(l => l.includes('WARNING') && l.includes(key))).toBe(true)
   })
 })
 

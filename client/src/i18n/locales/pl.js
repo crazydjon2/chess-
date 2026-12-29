@@ -382,6 +382,9 @@ export default {
   'feedback.placeholder': "Błąd, pomysł, coś irytuje — napisz",
   'feedback.send': "Wyślij",
   'feedback.thanks': "Dzięki! Przeczytamy.",
+  "consent.text": "Anonimowe statystyki gier pomagają nam w balansie.",
+  "consent.no": "Nie, dzięki",
+  "consent.ok": "OK",
   'feedback.error': "Nie wysłano. Spróbuj ponownie.",
 
   // daily challenge

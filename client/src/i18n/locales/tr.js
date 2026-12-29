@@ -382,6 +382,9 @@ export default {
   'feedback.placeholder': "Hata, fikir, sinir bozan bir şey — yaz",
   'feedback.send': "Gönder",
   'feedback.thanks': "Teşekkürler! Okuyacağız.",
+  "consent.text": "Anonim oyun istatistikleri oyunu dengelememize yardım ediyor.",
+  "consent.no": "Hayır, teşekkürler",
+  "consent.ok": "Tamam",
   'feedback.error': "Gönderilemedi. Tekrar dene.",
 
   // daily challenge

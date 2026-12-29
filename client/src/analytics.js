@@ -3,6 +3,7 @@
 // are batched and sent with sendBeacon; game events (rooms, matches) are
 // counted by the server itself, so only UI-level events are sent from here.
 import { API_BASE } from './net/serverUrl'
+import { statsOff } from './consent'
 
 const VID_KEY = 'chessplus_vid'
 const VID_RE = /^[a-z0-9]{8,32}$/
@@ -34,6 +35,7 @@ let timer = null
 function flush() {
   if (timer) { clearTimeout(timer); timer = null }
   if (!queue.length) return
+  if (statsOff()) { queue = []; meta = null; return }
   // A plain string body = text/plain: a "simple" request, so the dev
   // client (other port) needs no CORS preflight, and sendBeacon accepts it.
   const body = JSON.stringify({ vid: visitorId, events: queue, ...(meta && { meta }) })
@@ -52,6 +54,9 @@ export function track(event) {
 }
 
 function source() {
+  // the portal build knows where it runs (its referrer would be the portal's
+  // page with a varying host)
+  if (import.meta.env.VITE_PORTAL) return import.meta.env.VITE_PORTAL
   try {
     const p = new URLSearchParams(location.search)
     const utm = p.get('utm_source') || p.get('ref') || p.get('portal')

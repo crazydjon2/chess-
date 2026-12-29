@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router'
+import { BrowserRouter, HashRouter } from 'react-router'
 import './theme/tokens.css'
 import './theme/base.css'
 import App from './App.jsx'
@@ -22,10 +22,14 @@ trackVisit(getLang())
 // how dev feels.
 // the first render waits for the language file (one small fetch) so the UI
 // never flashes in the fallback language
+// The portal build is served from a portal's file host (no server routes):
+// the screen lives in the #hash instead of the path.
+const Router = import.meta.env.MODE === 'portal' ? HashRouter : BrowserRouter
+
 langReady.then(() => createRoot(document.getElementById('root')).render(
-  <BrowserRouter>
+  <Router>
     <SkinProvider>
       <App />
     </SkinProvider>
-  </BrowserRouter>,
+  </Router>,
 ))

@@ -1,0 +1,19 @@
+.stats-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 8px 8px 16px;
+  border-radius: 14px;
+  background: var(--c-panel);
+  box-shadow: 0 4px 0 var(--c-panel-depth), inset 0 0 0 2px var(--c-edge);
+  color: var(--c-text);
+  font-size: 14px;
+}
+.stats-notice span { flex: 1; }
+.stats-notice .ui-btn { height: 36px; padding: 0 14px; font-size: 14px; white-space: nowrap; }

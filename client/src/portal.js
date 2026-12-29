@@ -17,7 +17,8 @@ function detect() {
       sessionStorage.setItem(KEY, name)
       return name
     }
-    return sessionStorage.getItem(KEY) || null
+    // the portal build carries its portal name (VITE_PORTAL) in itself
+    return sessionStorage.getItem(KEY) || import.meta.env.VITE_PORTAL || null
   } catch {
     return null
   }

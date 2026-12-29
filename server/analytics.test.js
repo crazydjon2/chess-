@@ -26,6 +26,15 @@ describe('analytics', () => {
     expect({ ...db.prepare('SELECT * FROM visitors').get() }).toEqual({ vid: VID, first_day: day, source: 'reddit', lang: 'en', device: 'mobile', ua: '', tz: 'America/New_York' })
   })
 
+  it('records nothing for a visitor who declined the stats notice', () => {
+    a.optOut(VID)
+    a.ingest({ vid: VID, events: ['visit'] })
+    a.track(VID, 'room_create')
+    a.wait({ vid: VID, kind: 'host', startedAt: Date.parse(`${day}T11:00:00Z`) }, 'left')
+    expect(rows()).toEqual([])
+    expect(db.prepare('SELECT COUNT(*) n FROM waits').get().n).toBe(0)
+  })
+
   it('records how long an opponent wait lasted and shows it in the funnel report', () => {
     const t = Date.parse(`${day}T12:00:00Z`)
     a.wait({ vid: VID, kind: 'browse', roomsSeen: 0, startedAt: t - 40e3 }, 'back')
