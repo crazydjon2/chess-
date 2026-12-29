@@ -10,6 +10,12 @@ const SITE = (process.env.PUBLIC_URL || 'https://mischess.com').replace(/\/$/, '
 export const HOOK_PATH = '/tg/hook'
 const APP_URL = `${SITE}/?portal=telegram`
 const PHOTO_URL = `${SITE}/og-daily.png`
+// Second row under the welcome card.
+const SOCIAL = [
+  ['TikTok', 'https://www.tiktok.com/@playmischess'],
+  ['Instagram', 'https://www.instagram.com/playmischess'],
+  ['Discord', 'https://discord.gg/95Pfz2uJFk'],
+]
 // "<day>_<8-char code>": a friend's result to beat (same as startapp links).
 const CHALLENGE = /^(\d{1,5})_([\w-]{8})$/
 
@@ -40,7 +46,12 @@ export function welcomeFor(message, dayNo) {
     photo: PHOTO_URL,
     caption,
     parse_mode: 'HTML',
-    reply_markup: { inline_keyboard: [[{ text: challenge ? '⚔️ Beat their score' : "▶️ Play today's board", web_app: { url } }]] },
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: challenge ? '⚔️ Beat their score' : "▶️ Play today's board", web_app: { url } }],
+        SOCIAL.map(([text, url]) => ({ text, url })),
+      ],
+    },
   }
 }
 

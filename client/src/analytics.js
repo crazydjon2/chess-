@@ -4,6 +4,7 @@
 // counted by the server itself, so only UI-level events are sent from here.
 import { API_BASE } from './net/serverUrl'
 import { statsOff } from './consent'
+import { tgUserId, tgLinkKey } from './tgIdentity'
 
 const VID_KEY = 'chessplus_vid'
 const VID_RE = /^[a-z0-9]{8,32}$/
@@ -16,6 +17,10 @@ function randomId() {
 
 function loadVid() {
   try {
+    // Telegram Mini App: the id linked to this Telegram account (telegram.js)
+    const tg = tgUserId()
+    const linked = tg && localStorage.getItem(tgLinkKey(tg))
+    if (linked && VID_RE.test(linked)) return linked
     const v = localStorage.getItem(VID_KEY)
     if (v && VID_RE.test(v)) return v
     const fresh = randomId()

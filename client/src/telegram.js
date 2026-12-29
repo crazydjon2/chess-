@@ -5,6 +5,7 @@
 // Telegram chat with a link that opens the app again on the same day
 // (?startapp=<day>_<code> → "beat my score", see dailyApi.js).
 import { PORTAL } from './portal'
+import { tgInitData, tgUserId, tgLinkKey } from './tgIdentity'
 
 export const TG_APP_URL = 'https://t.me/MischessDailyBot/daily'
 export const IN_TELEGRAM = PORTAL === 'telegram'
@@ -49,8 +50,25 @@ function setup(wa) {
   } catch { /* an old Telegram client: the game still runs */ }
 }
 
+// First launch on this device: ask the server which visitor id this
+// Telegram account plays under (server/tgAuth.js); another device's → switch.
+async function linkIdentity() {
+  const init = tgInitData(), id = tgUserId(init)
+  if (!id || localStorage.getItem(tgLinkKey(id))) return
+  try {
+    const [{ visitorId }, { API_BASE }] = await Promise.all([import('./analytics'), import('./net/serverUrl')])
+    const r = await fetch(`${API_BASE}/api/tg/vid`, { method: 'POST', body: JSON.stringify({ init, vid: visitorId }) })
+    if (!r.ok) return
+    const { vid } = await r.json()
+    if (typeof vid !== 'string' || !/^[a-z0-9]{8,32}$/.test(vid)) return
+    localStorage.setItem(tgLinkKey(id), vid)
+    if (vid !== visitorId) location.reload()
+  } catch { /* offline or storage blocked: try again next launch */ }
+}
+
 export function initTelegram() {
   if (!IN_TELEGRAM) return
+  linkIdentity()
   if (webApp()) { setup(webApp()); return }
   const s = document.createElement('script')
   s.src = SDK_URL

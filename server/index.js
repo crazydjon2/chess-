@@ -28,6 +28,7 @@ import { createFeedback } from './feedback.js'
 import { mountAdmin } from './admin.js'
 import { notifyEnabled, notifyAdmins, searchMessage } from './notify.js'
 import { createTgBot, HOOK_PATH } from './tgBot.js'
+import { verifyInitData, createTgLinks } from './tgAuth.js'
 
 setBotHook(onRoomUpdate)
 
@@ -226,6 +227,17 @@ if (tgBot) {
   })
   tgBot.setup()
 }
+// Mini App: one player per Telegram account across devices (tgAuth.js).
+const tgLinks = statsDb && process.env.TG_BOT_TOKEN ? createTgLinks(statsDb) : null
+const tgLimit = rateLimiter(20, 60_000)
+app.post('/api/tg/vid', textBody('8kb'), (req, res) => {
+  if (!tgLinks) return res.status(503).json({ error: 'err.server' })
+  if (!tgLimit(req.ip)) return res.status(429).json({ error: 'err.tooMany' })
+  const b = parseJson(req.body)
+  const tgId = verifyInitData(b?.init, process.env.TG_BOT_TOKEN)
+  if (!tgId || !isVid(b?.vid)) return res.status(400).json({ error: 'err.badRequest' })
+  res.json({ vid: tgLinks.link(tgId, b.vid) })
+})
 
 const feedbackLimit = rateLimiter(5, 10 * 60_000)
 app.post('/api/feedback', textBody('16kb'), (req, res) => {
