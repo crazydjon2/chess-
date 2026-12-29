@@ -5,6 +5,7 @@ import { t } from '../../i18n'
 import { track } from '../../analytics'
 import { attemptEmoji } from './dailyApi'
 import { IS_PORTAL } from '../../portal'
+import { IN_TELEGRAM, appLink, shareToChat } from '../../telegram'
 
 export const MAX_ATTEMPTS = 5
 // The address that always opens today's challenge (App.jsx route /daily).
@@ -153,7 +154,8 @@ export function shareLines({ number, log, best, rank, finishers, streak, code })
   const fire = streak > 1 ? ` · 🔥${streak}` : ''
   // with a result, the link carries my code: its preview shows my score
   const link = `${SHORT_URL}/${number}${log && code ? `/${code}` : ''}`
-  // on a portal the link would point at the playable copy on mischess.com
+  // on a portal the link would point at the playable copy on mischess.com;
+  // in Telegram it opens the Mini App instead (shareToChat adds it)
   return [head, row, `${tail}${fire}`, IS_PORTAL ? '' : link].filter(Boolean).join('\n')
 }
 
@@ -171,6 +173,7 @@ export function ShareButton({ info, where, className = 'ui-btn', label, icon = t
   const [copied, setCopied] = useState(false)
   async function onClick() {
     track('daily_share')
+    if (IN_TELEGRAM && shareToChat(shareLines(info), appLink(info.number, info.log ? info.code : null))) return
     if (await shareText(shareLines(info)) === 'copied') {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)

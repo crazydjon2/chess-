@@ -7,10 +7,12 @@ import { SkinProvider } from './skins/SkinContext'
 import { applyTheme, savedThemeId } from './theme/themes'
 import { installInteractions } from './theme/interactions'
 import { trackVisit } from './analytics'
+import { initTelegram } from './telegram'
 import { getLang, langReady } from './i18n'
 
 applyTheme(savedThemeId())
 installInteractions()
+initTelegram()
 trackVisit(getLang())
 
 // No StrictMode wrapper — its dev-mode double-render/double-effect pass

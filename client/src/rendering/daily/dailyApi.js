@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { API_BASE } from '../../net/serverUrl'
 import { visitorId } from '../../analytics'
 import { SPEED_PAR } from '../../game/daily'
+import { startParam } from '../../telegram'
+
 
 // Today's challenge + leaderboard + my best/streak (server/index.js /api/daily).
 // opts: top (rows of the leaderboard, 3–200), stats, history.
@@ -81,6 +83,9 @@ const CHALLENGE_KEY = 'dailyChallenge'
 try {
   const q = new URLSearchParams(location.search)
   if (q.get('c') && q.get('d')) sessionStorage.setItem(CHALLENGE_KEY, JSON.stringify({ d: Number(q.get('d')), c: q.get('c') }))
+  // the same from a Telegram link: t.me/...?startapp=<day>_<code> (telegram.js)
+  const tg = /^(\d{1,5})_([\w-]{8})$/.exec(startParam() || '')
+  if (tg) sessionStorage.setItem(CHALLENGE_KEY, JSON.stringify({ d: Number(tg[1]), c: tg[2] }))
 } catch { /* no storage: no challenge line */ }
 
 // The challenger for day #number ({ name, best, log }), unless it's me.
