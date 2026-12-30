@@ -1,7 +1,7 @@
 // Daily reminders from @MischessDailyBot: "today's board is live". On by
 // default for everyone the bot may write to (opened the Mini App with
 // "allow messages" ticked, or pressed /start), with the off switch in plain
-// sight: a 🔕 button under every reminder, /stop, and the bell in the app.
+// sight in the bot itself: a 🔕 button under every reminder, and /stop.
 // One message a day at about the hour the player usually opens the game;
 // none if they already played or opened it today; silently off after 7 idle
 // days (back on when they return) or when the bot is blocked.
@@ -76,7 +76,7 @@ export function createReminders(db, { now = () => Date.now() } = {}) {
       else touch(id, null, t, ['idle', 'blocked', 'nowrite'])
       return !!row(id).enabled
     },
-    // The player's own switch (bell, 🔕 button, /stop, /remind).
+    // The player's own switch (🔕 button, /stop, /remind).
     set(id, on) {
       if (!row(id)) { const t = now(); q.add.run(id, null, on ? 1 : 0, on ? null : 'user', minuteOf(t), t, t) }
       else set(id, on, 'user')

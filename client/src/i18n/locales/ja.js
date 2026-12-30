@@ -542,8 +542,6 @@ export default {
   'daily.more': "詳細",
   'daily.nearYou': "あなたの周辺",
   'daily.newBoardIn': "次の盤まで",
-  'daily.remindOn': "リマインダー オン",
-  'daily.remindOff': "リマインダー オフ",
   'daily.newIn': "次まで",
   'daily.nextUp': "あと+{n}で{rank}位",
   'daily.nextUpShort': "{rank}位まで+{n}",

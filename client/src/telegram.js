@@ -75,42 +75,18 @@ async function linkIdentity() {
   return false
 }
 
-// Daily reminders from the bot (server/tgRemind.js): null until the server
-// answers, then on/off. On by default when Telegram lets the bot write.
-let remind = null
-const remindSubs = new Set()
-const setRemind = v => { remind = v; remindSubs.forEach(f => f()) }
-export const getRemind = () => remind
-export const subscribeRemind = f => { remindSubs.add(f); return () => remindSubs.delete(f) }
-
+// Every launch: tell the bot's reminders (server/tgRemind.js) we're here, so
+// it knows when the player usually plays and that today's board was seen.
+// The switch itself lives in the bot (🔕 under each reminder, /stop).
 async function hello() {
   const init = tgInitData()
   if (!tgUserId(init)) return
   try {
     const [{ visitorId }] = await deps()
-    const r = await post('/api/tg/hello', { init, vid: visitorId })
-    if (r.ok) setRemind((await r.json()).remind === true)
-  } catch { /* no bell this time */ }
+    await post('/api/tg/hello', { init, vid: visitorId })
+  } catch { /* next launch */ }
 }
 
-// Turning on first asks Telegram for permission to write (no popup if already given).
-const askWrite = () => new Promise(res => {
-  const wa = webApp()
-  if (!wa?.requestWriteAccess) return res(true)
-  try { wa.requestWriteAccess(ok => res(!!ok)) } catch { res(true) }
-})
-
-export async function toggleRemind() {
-  if (remind == null) return
-  const on = !remind
-  if (on && !(await askWrite())) return
-  setRemind(on)
-  try {
-    const r = await post('/api/tg/remind', { init: tgInitData(), on })
-    if (r.ok) setRemind((await r.json()).remind === true)
-    else setRemind(!on)
-  } catch { setRemind(!on) }
-}
 
 export function initTelegram() {
   if (!IN_TELEGRAM) return

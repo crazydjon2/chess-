@@ -542,8 +542,6 @@ export default {
   'daily.more': "Dettagli",
   'daily.nearYou': "Vicino a te",
   'daily.newBoardIn': "nuova scacchiera tra",
-  'daily.remindOn': "Promemoria attivi",
-  'daily.remindOff': "Promemoria disattivati",
   'daily.newIn': "nuova tra",
   'daily.nextUp': "+{n} e sei #{rank}",
   'daily.nextUpShort': "+{n} per #{rank}",

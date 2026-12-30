@@ -253,7 +253,7 @@ app.post('/api/tg/vid', textBody('8kb'), (req, res) => {
   if (!tgId || !isVid(b?.vid)) return res.status(400).json({ error: 'err.badRequest' })
   res.json({ vid: tgLinks.link(tgId, b.vid) })
 })
-// Every Mini App launch: remember the player for reminders → whether they're on.
+// Every Mini App launch: remember the player for the bot's reminders.
 app.post('/api/tg/hello', textBody('8kb'), (req, res) => {
   if (!tgReminders) return res.status(503).json({ error: 'err.server' })
   if (!tgLimit(req.ip)) return res.status(429).json({ error: 'err.tooMany' })
@@ -261,15 +261,6 @@ app.post('/api/tg/hello', textBody('8kb'), (req, res) => {
   const u = verifyInitUser(b?.init, process.env.TG_BOT_TOKEN)
   if (!u) return res.status(400).json({ error: 'err.badRequest' })
   res.json({ remind: tgReminders.seen(u.id, { vid: isVid(b?.vid) ? b.vid : null, canWrite: u.canWrite }) })
-})
-// The bell in the app: reminders on/off.
-app.post('/api/tg/remind', textBody('8kb'), (req, res) => {
-  if (!tgReminders) return res.status(503).json({ error: 'err.server' })
-  if (!tgLimit(req.ip)) return res.status(429).json({ error: 'err.tooMany' })
-  const b = parseJson(req.body)
-  const u = verifyInitUser(b?.init, process.env.TG_BOT_TOKEN)
-  if (!u || typeof b?.on !== 'boolean') return res.status(400).json({ error: 'err.badRequest' })
-  res.json({ remind: tgReminders.set(u.id, b.on) })
 })
 
 const feedbackLimit = rateLimiter(5, 10 * 60_000)

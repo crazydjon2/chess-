@@ -542,8 +542,6 @@ export default {
   'daily.more': "Details",
   'daily.nearYou': "Around you",
   'daily.newBoardIn': "new board in",
-  'daily.remindOn': "Reminders on",
-  'daily.remindOff': "Reminders off",
   'daily.newIn': "next in",
   'daily.nextUp': "+{n} and you’re #{rank}",
   'daily.nextUpShort': "+{n} to #{rank}",

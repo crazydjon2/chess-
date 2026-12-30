@@ -542,8 +542,6 @@ export default {
   'daily.more': "详情",
   'daily.nearYou': "你的附近",
   'daily.newBoardIn': "新棋盘倒计时",
-  'daily.remindOn': "提醒已开启",
-  'daily.remindOff': "提醒已关闭",
   'daily.newIn': "下一局",
   'daily.nextUp': "再 +{n} 即升到第 {rank} 名",
   'daily.nextUpShort': "距第 {rank} 名 +{n}",

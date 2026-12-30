@@ -542,8 +542,6 @@ export default {
   'daily.more': "Детальніше",
   'daily.nearYou': "Поруч із тобою",
   'daily.newBoardIn': "нова дошка через",
-  'daily.remindOn': "Нагадування увімкнено",
-  'daily.remindOff': "Нагадування вимкнено",
   'daily.newIn': "нова через",
   'daily.nextUp': "+{n} — і ти {rank}-й",
   'daily.nextUpShort': "+{n} до {rank}-го",

@@ -1,26 +1,13 @@
 // Home tab "Испытание": the day's card (board + conditions + how it's
 // scored), my day (attempt squares, best, the button), today's standings.
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import { t, tn } from '../../i18n'
 import { MiniBoard, DayHead, DayConditions, ScoreFormula, ScoreRules, HelpTip, DailyRulesModal, useCountdown, leftLine } from '../daily/Daily'
 import { Attempts, Avatar, BotTag, Medal, ShareButton, IconShare, Flame } from '../daily/DailyBits'
 import { clockParts } from '../daily/dailyApi'
-import { IconChevron, IconPodium, IconBell } from '../ui/Icons'
-import { IN_TELEGRAM, getRemind, subscribeRemind, toggleRemind } from '../../telegram'
+import { IconChevron, IconPodium } from '../ui/Icons'
 import { dayState, nearMe, nextUp, isShort } from './homeUtil'
 import { StreakWeekRow, StatTiles } from './Stats'
-
-// Telegram only: the bot's daily reminder switch, next to the new-board countdown.
-function RemindBell() {
-  const on = useSyncExternalStore(subscribeRemind, getRemind, () => null)
-  if (!IN_TELEGRAM || on == null) return null
-  const label = t(on ? 'daily.remindOn' : 'daily.remindOff')
-  return (
-    <button type="button" className={`hm-bell${on ? ' on' : ''}`} onClick={toggleRemind} title={label} aria-label={label} aria-pressed={on} data-testid="home-remind">
-      <IconBell size={16} off={!on} />
-    </button>
-  )
-}
 
 // An hourglass whose sand runs out, then it flips (CSS, every 6 s).
 function Hourglass({ size = 18 }) {
@@ -104,8 +91,8 @@ function DayCard({ data, layout, vp, onRules }) {
   const cell = cellFor(layout, vp, spec, box)
   return (
     <section className={`hm-panel hm-day ${layout}`} style={{ '--day-c': dayColor(spec.number) }} data-testid="home-day">
-      <DayHead spec={spec} short={compact} right={compact ? null : <span className="hm-head-right"><Countdown ms={data.nextInMs} /><RemindBell /></span>}
-        sub={compact ? <span className="hm-head-clock"> · <Hourglass size={13} /><Countdown ms={data.nextInMs} label={false} className="inline" /><RemindBell /></span> : null} />
+      <DayHead spec={spec} short={compact} right={compact ? null : <Countdown ms={data.nextInMs} />}
+        sub={compact ? <span className="hm-head-clock"> · <Hourglass size={13} /><Countdown ms={data.nextInMs} label={false} className="inline" /></span> : null} />
       <div className="hm-day-body">
         <div className="hm-day-board" style={{ width: box, height: box }}>
           <MiniBoard spec={spec} cell={cell} />
