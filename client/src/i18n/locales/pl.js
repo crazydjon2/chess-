@@ -411,6 +411,7 @@ export default {
   'daily.anon': "Gracz",
   'daily.again': "Jeszcze raz",
   'daily.share': "Udostępnij",
+  'daily.story': "Udostępnij w relacji",
   'daily.copied': "Skopiowano",
   'daily.next': "Nowe wyzwanie za {time}",
   'daily.hm': "{h} godz. {m} min",

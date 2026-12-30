@@ -411,6 +411,7 @@ export default {
   'daily.anon': "玩家",
   'daily.again': "再来一次",
   'daily.share': "分享",
+  'daily.story': "分享到快拍",
   'daily.copied': "已复制",
   'daily.next': "{time}后刷新挑战",
   'daily.hm': "{h} 小时 {m} 分",

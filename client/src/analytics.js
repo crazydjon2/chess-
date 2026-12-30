@@ -65,6 +65,13 @@ function source() {
   try {
     const p = new URLSearchParams(location.search)
     const utm = p.get('utm_source') || p.get('ref') || p.get('portal')
+    // Telegram: which link opened the Mini App (server/tgBot.js startapp tags):
+    // ch_<channel> daily post, sh a shared day card, in inline mode, <day>_<code> a result share
+    if (utm === 'telegram') {
+      const sp = p.get('tgWebAppStartParam') || ''
+      if (/^(ch_[a-z0-9_]{1,41}|sh|in|st)$/.test(sp)) return `telegram:${sp}`
+      if (/^\d{1,5}_[\w-]{8}$/.test(sp)) return 'telegram:result'
+    }
     if (utm) return utm.toLowerCase()
     if (document.referrer) {
       const host = new URL(document.referrer).hostname.replace(/^www\./, '')

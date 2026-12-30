@@ -30,6 +30,8 @@ import { notifyEnabled, notifyAdmins, searchMessage } from './notify.js'
 import { createTgBot, HOOK_PATH, shareResult } from './tgBot.js'
 import { verifyInitData, verifyInitUser, createTgLinks } from './tgAuth.js'
 import { createReminders } from './tgRemind.js'
+import { createChannels } from './tgChannels.js'
+import { langOf } from './tgText.js'
 
 setBotHook(onRoomUpdate)
 
@@ -222,9 +224,11 @@ app.get('/api/daily', (req, res) => {
 
 // Telegram bot welcome card (tgBot.js) and daily reminders (tgRemind.js); off without TG_BOT_TOKEN.
 const tgReminders = statsDb && process.env.TG_BOT_TOKEN ? createReminders(statsDb) : null
+const tgChannels = statsDb && process.env.TG_BOT_TOKEN ? createChannels(statsDb) : null
 const tgBot = createTgBot({
   dayNumber: () => dayNumber(dayKey()),
   reminders: tgReminders,
+  channels: tgChannels,
   streakOf: (vid, today) => daily.streak(vid, today),
   playedToday: (vid, today) => daily.attemptsUsed(today, vid) > 0,
 })
@@ -233,14 +237,13 @@ if (tgBot) {
     res.status(tgBot.handle(req.get('x-telegram-bot-api-secret-token'), req.body) ? 200 : 401).end()
   })
   tgBot.setup()
-  if (tgReminders) {
-    let busy = false
-    setInterval(() => {
-      if (busy) return
-      busy = true
-      tgBot.remindTick().catch(e => console.error('[tg] reminders:', e?.message ?? e)).finally(() => { busy = false })
-    }, 5 * 60_000).unref()
-  }
+  // reminders + channel posts, every 5 minutes
+  let busy = false
+  setInterval(() => {
+    if (busy) return
+    busy = true
+    tgBot.tick().catch(e => console.error('[tg] tick:', e?.message ?? e)).finally(() => { busy = false })
+  }, 5 * 60_000).unref()
 }
 // Mini App: one player per Telegram account across devices (tgAuth.js).
 const tgLinks = statsDb && process.env.TG_BOT_TOKEN ? createTgLinks(statsDb) : null
@@ -260,7 +263,7 @@ app.post('/api/tg/hello', textBody('8kb'), (req, res) => {
   const b = parseJson(req.body)
   const u = verifyInitUser(b?.init, process.env.TG_BOT_TOKEN)
   if (!u) return res.status(400).json({ error: 'err.badRequest' })
-  res.json({ remind: tgReminders.seen(u.id, { vid: isVid(b?.vid) ? b.vid : null, canWrite: u.canWrite }) })
+  res.json({ remind: tgReminders.seen(u.id, { vid: isVid(b?.vid) ? b.vid : null, canWrite: u.canWrite, lang: langOf(u.lang) }) })
 })
 
 // "Share" in the Mini App: a prepared photo message (the score card, or the
@@ -275,7 +278,7 @@ app.post('/api/tg/share', textBody('8kb'), async (req, res) => {
   if (!u || !key || key > dayKey() || typeof b?.text !== 'string') return res.status(400).json({ error: 'err.badRequest' })
   const ch = b.c ? challengeOf(b.d, b.c) : null
   if (b.c && !ch) return res.status(404).json({ error: 'err.notFound' })
-  const id = await tgBot.prepareShare(u.id, shareResult({ number: dayNumber(key), code: ch ? b.c : null, ch, text: b.text }))
+  const id = await tgBot.prepareShare(u.id, shareResult({ number: dayNumber(key), code: ch ? b.c : null, ch, text: b.text, lang: langOf(u.lang) }))
   res.status(id ? 200 : 502).json(id ? { id } : { error: 'err.server' })
 })
 

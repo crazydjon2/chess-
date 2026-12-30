@@ -102,7 +102,7 @@ describe('telegram bot day photo', () => {
         return { ok: true, status: 200, json: async () => body, clone() { return this } }
       },
     })
-    await b.remindTick()
+    await b.tick()
     expect(photos).toEqual(['https://mischess.com/og/day/37.png', 'FILE37', 'FILE37'])
   })
 })

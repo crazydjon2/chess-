@@ -30,7 +30,7 @@ export function verifyInitUser(init, token, nowMs = Date.now()) {
   try {
     const user = JSON.parse(params.get('user') ?? 'null')
     const id = user?.id
-    return Number.isSafeInteger(id) && id > 0 ? { id: String(id), canWrite: user.allows_write_to_pm === true } : null
+    return Number.isSafeInteger(id) && id > 0 ? { id: String(id), canWrite: user.allows_write_to_pm === true, lang: typeof user.language_code === 'string' ? user.language_code : null } : null
   } catch { return null }
 }
 

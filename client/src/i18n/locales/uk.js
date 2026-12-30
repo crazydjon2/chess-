@@ -411,6 +411,7 @@ export default {
   'daily.anon': "Гравець",
   'daily.again': "Ще раз",
   'daily.share': "Поділитися",
+  'daily.story': "У сторіс",
   'daily.copied': "Скопійовано",
   'daily.next': "Нове випробування через {time}",
   'daily.hm': "{h} год {m} хв",

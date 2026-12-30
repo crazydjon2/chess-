@@ -5,7 +5,7 @@ import { t } from '../../i18n'
 import { track } from '../../analytics'
 import { attemptEmoji } from './dailyApi'
 import { IS_PORTAL } from '../../portal'
-import { IN_TELEGRAM, appLink, shareToChat, shareCard } from '../../telegram'
+import { IN_TELEGRAM, appLink, shareToChat, shareCard, canStory, shareStory } from '../../telegram'
 
 export const MAX_ATTEMPTS = 5
 // The address that always opens today's challenge (App.jsx route /daily).
@@ -185,6 +185,18 @@ export function ShareButton({ info, where, className = 'ui-btn', label, icon = t
     <button className={className} onClick={onClick} data-testid={`daily-share-${where}`} aria-label={iconOnly ? text : undefined} title={iconOnly ? text : undefined}>
       {icon && <IconShare size={iconOnly ? 24 : 20} />}
       {iconOnly ? (copied ? <span className="dl-copied-pop">{text}</span> : null) : <span>{text}</span>}
+    </button>
+  )
+}
+
+// Telegram only: the same result as a Telegram story.
+export function StoryButton({ info, className = 'ui-btn' }) {
+  if (!canStory()) return null
+  const code = info.log ? info.code : null
+  const text = shareLines(info).split('\n').slice(0, 2).join('\n')
+  return (
+    <button className={className} onClick={() => { track('daily_story'); shareStory({ number: info.number, code, text }) }} data-testid="daily-story">
+      <span>{t('daily.story')}</span>
     </button>
   )
 }

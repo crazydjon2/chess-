@@ -47,6 +47,21 @@ export async function shareCard({ number, code, text }) {
   }
 }
 
+// Telegram Stories: the result card (or the day's board) as a story.
+// The link sticker under it is Premium-only, so only Premium users get one.
+export function canStory() {
+  const wa = webApp()
+  return IN_TELEGRAM && !!wa?.shareToStory && !!wa.isVersionAtLeast?.('7.8')
+}
+export function shareStory({ number, code, text }) {
+  const wa = webApp()
+  if (!canStory()) return false
+  const media = code ? `${location.origin}/og/c/${number}/${code}.jpg?v=${Date.now()}` : `${location.origin}/og/day/${number}.jpg`
+  const opts = { text: text.slice(0, 200) }
+  if (wa.initDataUnsafe?.user?.is_premium) opts.widget_link = { url: code ? `${TG_APP_URL}?startapp=${number}_${code}` : `${TG_APP_URL}?startapp=st`, name: 'Mischess' }
+  try { wa.shareToStory(media, opts); return true } catch { return false }
+}
+
 // Opens Telegram's "share to chat" sheet. False when not inside Telegram.
 export function shareToChat(text, url) {
   const wa = webApp()

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { t, tn } from '../../i18n'
 import { MiniBoard, DayHead, DayConditions, ScoreFormula, ScoreRules, HelpTip, DailyRulesModal, useCountdown, leftLine } from '../daily/Daily'
-import { Attempts, Avatar, BotTag, Medal, ShareButton, IconShare, Flame } from '../daily/DailyBits'
+import { Attempts, Avatar, BotTag, Medal, ShareButton, StoryButton, IconShare, Flame } from '../daily/DailyBits'
 import { clockParts } from '../daily/dailyApi'
 import { IconChevron, IconPodium } from '../ui/Icons'
 import { dayState, nearMe, nextUp, isShort } from './homeUtil'
@@ -153,6 +153,7 @@ function YourDay({ data, onPlay, layout }) {
           <div className="hm-you-final fail"><span>{t('daily.notCleared')}{b.streak === 0 ? ` · ${t('daily.streakBroken')}` : ''}</span></div>
         )}
         <ShareButton info={share} where="home" className="ui-btn primary hm-share-big" />
+        <StoryButton info={share} className="ui-btn hm-share-big" />
         <div className="hm-you-next">{t('daily.newBoardIn')} <Countdown ms={data.nextInMs} label={false} className="inline" /></div>
       </section>
     )

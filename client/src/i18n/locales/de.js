@@ -411,6 +411,7 @@ export default {
   'daily.anon': "Spieler",
   'daily.again': "Nochmal",
   'daily.share': "Teilen",
+  'daily.story': "In die Story",
   'daily.copied': "Kopiert",
   'daily.next': "Neue Challenge in {time}",
   'daily.hm': "{h} Std {m} Min",

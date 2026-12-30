@@ -1,0 +1,128 @@
+// @MischessDailyBot's own words, English and Russian. A private chat speaks
+// the user's Telegram language (language_code); a channel or group speaks
+// the language its admin picked. Everything else falls back to English.
+
+export const langOf = code => (/^(ru|be|kk)\b/i.test(code ?? '') ? 'ru' : 'en')
+
+// Hours (UTC) a channel can pick for its daily post.
+export const POST_HOURS = [6, 9, 12, 15, 18]
+
+const EN = {
+  welcome: (head, challenge) => [
+    head,
+    '',
+    'Chess, but the cards break the rules 🃏',
+    'A new board drops every day, the same one for the whole world 🌍',
+    '',
+    '💰 Buy your army',
+    '☄️ Drop a meteor, lay a freeze trap, shield your rook',
+    '👑 Take the enemy king in 5 tries',
+    '',
+    challenge ? 'A friend sent you their score. Can you beat it? 👇' : "Today's board is waiting. Top the leaderboard 🏆👇",
+  ],
+  play: "▶️ Play today's board",
+  playShort: '▶️ Play',
+  beatTheirs: '⚔️ Beat their score',
+  beatMine: '⚔️ Beat my score',
+  remindHead: n => `<b>Mischess Daily #${n}</b> is live 🃏`,
+  remindBody: 'A new board, 5 tries to take the king 👑',
+  streak: n => `🔥 Streak: ${n}. Keep it alive!`,
+  remindIntro: "I'll ping you once a day when a new board drops. Tap 🔕 to turn it off.",
+  remindOffBtn: '🔕 Turn off reminders',
+  remindOnBtn: '🔔 Turn reminders back on',
+  remindOnToast: '🔔 Reminders on',
+  remindOffToast: '🔕 Reminders off. No more messages.',
+  remindOnCmd: '🔔 Reminders on: one message a day when a new board drops. /stop turns them off.',
+  remindOffCmd: '🔕 Reminders off. Send /remind to turn them back on.',
+  invite: n => `Mischess Daily #${n} 🃏\nA new chess board every day, the same for everyone. Buy your army, break the rules with cards, take the king in 5 tries.`,
+  // channels and groups
+  channelPitch: [
+    '📢 <b>Mischess for your channel or group</b>',
+    '',
+    'Every day I post the new chess board with a Play button: free daily content for your subscribers, one tap to play right in Telegram.',
+    '',
+    '1. Tap a button below and pick your channel or group',
+    '2. Keep the "Post messages" right on',
+    '',
+    "That's it. You can change the time or stop any moment.",
+  ].join('\n'),
+  addChannel: '➕ Add to a channel',
+  addGroup: '➕ Add to a group',
+  hour: h => `${String(h).padStart(2, '0')}:00 UTC`,
+  channelOn: (title, h) => `✅ I post the daily board in «${title}» every day at ${h}.`,
+  channelOff: title => `⏸ Daily posts in «${title}» are paused.`,
+  channelFirst: 'Today\'s board is already there.',
+  channelPick: 'Time and language of the posts:',
+  stopBtn: '⏸ Stop posting',
+  resumeBtn: '▶️ Resume posting',
+  saved: '✅ Saved',
+  notYours: 'Only the admin who added the bot can change this.',
+  post: n => `♟ <b>Mischess Daily #${n}</b>\nNew board! The same for everyone: buy your army, use the cards, take the king in 5 tries. Can you? 👇`,
+  commands: [
+    ['play', "Play today's board"],
+    ['channel', 'Daily board for your channel or group'],
+    ['stop', 'Turn off daily reminders'],
+    ['remind', 'Turn daily reminders back on'],
+  ],
+}
+
+const RU = {
+  welcome: (head, challenge) => [
+    head,
+    '',
+    'Шахматы, где карты ломают правила 🃏',
+    'Каждый день новая доска, одна на весь мир 🌍',
+    '',
+    '💰 Купи свою армию',
+    '☄️ Метеор, ледяная ловушка, щит для ладьи',
+    '👑 Возьми вражеского короля за 5 попыток',
+    '',
+    challenge ? 'Друг прислал свой результат. Побьёшь? 👇' : 'Доска дня уже ждёт. Залезай в топ 🏆👇',
+  ],
+  play: '▶️ Играть доску дня',
+  playShort: '▶️ Играть',
+  beatTheirs: '⚔️ Побить результат',
+  beatMine: '⚔️ Побей мой результат',
+  remindHead: n => `<b>Mischess Daily #${n}</b> уже здесь 🃏`,
+  remindBody: 'Новая доска, 5 попыток взять короля 👑',
+  streak: n => `🔥 Серия: ${n}. Не прерывай!`,
+  remindIntro: 'Буду писать раз в день, когда выходит новая доска. Нажми 🔕, чтобы выключить.',
+  remindOffBtn: '🔕 Выключить напоминания',
+  remindOnBtn: '🔔 Включить напоминания',
+  remindOnToast: '🔔 Напоминания включены',
+  remindOffToast: '🔕 Напоминания выключены. Больше не пишу.',
+  remindOnCmd: '🔔 Напоминания включены: одно сообщение в день, когда выходит новая доска. /stop — выключить.',
+  remindOffCmd: '🔕 Напоминания выключены. /remind — включить обратно.',
+  invite: n => `Mischess Daily #${n} 🃏\nКаждый день новая шахматная доска, одна для всех. Купи армию, ломай правила картами, возьми короля за 5 попыток.`,
+  channelPitch: [
+    '📢 <b>Mischess для твоего канала или группы</b>',
+    '',
+    'Каждый день я публикую новую шахматную доску с кнопкой «Играть»: бесплатный ежедневный контент для подписчиков, играть в один тап прямо в Telegram.',
+    '',
+    '1. Нажми кнопку ниже и выбери канал или группу',
+    '2. Оставь право «Публикация сообщений»',
+    '',
+    'Всё. Время можно поменять или остановить в любой момент.',
+  ].join('\n'),
+  addChannel: '➕ Добавить в канал',
+  addGroup: '➕ Добавить в группу',
+  hour: h => `${String((h + 3) % 24).padStart(2, '0')}:00 МСК`,
+  channelOn: (title, h) => `✅ Публикую доску дня в «${title}» каждый день в ${h}.`,
+  channelOff: title => `⏸ Посты в «${title}» на паузе.`,
+  channelFirst: 'Сегодняшняя доска уже там.',
+  channelPick: 'Время и язык постов:',
+  stopBtn: '⏸ Остановить',
+  resumeBtn: '▶️ Возобновить',
+  saved: '✅ Сохранено',
+  notYours: 'Менять это может только админ, который добавил бота.',
+  post: n => `♟ <b>Mischess Daily #${n}</b>\nНовая доска! Одна для всех: купи армию, ломай правила картами, возьми короля за 5 попыток. Сможешь? 👇`,
+  commands: [
+    ['play', 'Играть доску дня'],
+    ['channel', 'Доска дня для твоего канала или группы'],
+    ['stop', 'Выключить напоминания'],
+    ['remind', 'Включить напоминания'],
+  ],
+}
+
+export const TEXT = { en: EN, ru: RU }
+export const tx = lang => TEXT[lang] ?? EN

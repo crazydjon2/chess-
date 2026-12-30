@@ -59,7 +59,7 @@ describe('telegram share card', () => {
     const { shareResult } = await import('./tgBot.js')
     const r = shareResult({ number: 31, text: 'x' })
     expect(r.photo_url).toBe('https://mischess.com/og/day/31.jpg')
-    expect(r.reply_markup.inline_keyboard[0][0].url).toBe('https://t.me/MischessDailyBot/daily')
+    expect(r.reply_markup.inline_keyboard[0][0].url).toBe('https://t.me/MischessDailyBot/daily?startapp=sh')
   })
 })
 

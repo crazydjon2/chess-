@@ -411,6 +411,7 @@ export default {
   'daily.anon': "プレイヤー",
   'daily.again': "もう一度",
   'daily.share': "シェア",
+  'daily.story': "ストーリーでシェア",
   'daily.copied': "コピーしました",
   'daily.next': "次のチャレンジまで {time}",
   'daily.hm': "{h}時間{m}分",

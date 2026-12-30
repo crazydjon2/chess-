@@ -411,6 +411,7 @@ export default {
   'daily.anon': "플레이어",
   'daily.again': "다시",
   'daily.share': "공유",
+  'daily.story': "스토리에 공유",
   'daily.copied': "복사됨",
   'daily.next': "{time} 후 새 도전",
   'daily.hm': "{h}시간 {m}분",

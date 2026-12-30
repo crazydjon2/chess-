@@ -411,6 +411,7 @@ export default {
   'daily.anon': "Oyuncu",
   'daily.again': "Tekrar",
   'daily.share': "Paylaş",
+  'daily.story': "Hikâyede paylaş",
   'daily.copied': "Kopyalandı",
   'daily.next': "Yeni meydan okuma {time} sonra",
   'daily.hm': "{h} sa {m} dk",

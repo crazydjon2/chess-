@@ -413,6 +413,7 @@ export default {
   'daily.anon': "Игрок",
   'daily.again': "Ещё раз",
   'daily.share': "Поделиться",
+  'daily.story': "В сторис",
   'daily.copied': "Скопировано",
   'daily.next': "Новое испытание через {time}",
   'daily.hm': "{h} ч {m} мин",
