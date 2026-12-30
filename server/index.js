@@ -27,7 +27,7 @@ import { createAnalytics, rateLimiter, isVid } from './analytics.js'
 import { createFeedback } from './feedback.js'
 import { mountAdmin } from './admin.js'
 import { notifyEnabled, notifyAdmins, searchMessage } from './notify.js'
-import { createTgBot, HOOK_PATH } from './tgBot.js'
+import { createTgBot, HOOK_PATH, shareResult } from './tgBot.js'
 import { verifyInitData, verifyInitUser, createTgLinks } from './tgAuth.js'
 import { createReminders } from './tgRemind.js'
 
@@ -263,6 +263,22 @@ app.post('/api/tg/hello', textBody('8kb'), (req, res) => {
   res.json({ remind: tgReminders.seen(u.id, { vid: isVid(b?.vid) ? b.vid : null, canWrite: u.canWrite }) })
 })
 
+// "Share" in the Mini App: a prepared photo message (the score card, or the
+// day's board before any result) for Telegram's share sheet.
+const shareLimit = rateLimiter(10, 60_000)
+app.post('/api/tg/share', textBody('8kb'), async (req, res) => {
+  if (!tgBot) return res.status(503).json({ error: 'err.server' })
+  if (!shareLimit(req.ip)) return res.status(429).json({ error: 'err.tooMany' })
+  const b = parseJson(req.body)
+  const u = verifyInitUser(b?.init, process.env.TG_BOT_TOKEN)
+  const key = keyOfNumber(b?.d)
+  if (!u || !key || key > dayKey() || typeof b?.text !== 'string') return res.status(400).json({ error: 'err.badRequest' })
+  const ch = b.c ? challengeOf(b.d, b.c) : null
+  if (b.c && !ch) return res.status(404).json({ error: 'err.notFound' })
+  const id = await tgBot.prepareShare(u.id, shareResult({ number: dayNumber(key), code: ch ? b.c : null, ch, text: b.text }))
+  res.status(id ? 200 : 502).json(id ? { id } : { error: 'err.server' })
+})
+
 const feedbackLimit = rateLimiter(5, 10 * 60_000)
 app.post('/api/feedback', textBody('16kb'), (req, res) => {
   if (!feedback) return res.status(503).json({ error: 'err.server' })
@@ -289,36 +305,41 @@ app.get('/daily', (req, res, next) => {
 })
 // The "beat my score" card image (server/ogImage.js), cached per result.
 const cardCache = new Map()
-app.get('/og/c/:n/:code.png', (req, res) => {
-  const ch = challengeOf(req.params.n, req.params.code)
+app.get('/og/c/:n/:file', (req, res) => {
+  const m = /^([\w-]{8})\.(png|jpg)$/.exec(req.params.file)
+  const ch = m ? challengeOf(req.params.n, m[1]) : null
   if (!ch) return res.redirect(302, '/og-daily.png')
-  const key = `${ch.number}:${req.params.code}:${ch.best}:${ch.log}`
-  let png = cardCache.get(key)
-  if (!png) {
-    try { png = challengeCard(ch) } catch (e) { console.error('[og] card failed', e); return res.redirect(302, '/og-daily.png') }
-    cardCache.set(key, png)
+  const ext = m[2]
+  const key = `${ch.number}:${m[1]}:${ch.best}:${ch.log}:${ext}`
+  let img = cardCache.get(key)
+  if (!img) {
+    try { img = challengeCard(ch, { format: ext === 'jpg' ? 'jpeg' : 'png' }) } catch (e) { console.error('[og] card failed', e); return res.redirect(302, '/og-daily.png') }
+    cardCache.set(key, img)
     if (cardCache.size > 300) cardCache.delete(cardCache.keys().next().value)
   }
-  res.type('png').set('Cache-Control', 'public, max-age=600').send(png)
+  res.type(ext === 'jpg' ? 'jpeg' : 'png').set('Cache-Control', 'public, max-age=600').send(img)
 })
 // The day's starting board as a card (link previews, bot messages). Only
 // today's is kept, in memory; an old day is drawn on request and forgotten.
 // Never a future day: that would spoil tomorrow's board.
-let dayPng = null
-app.get('/og/day/:n.png', (req, res) => {
+// .jpg: the same card for Telegram inline photos (JPEG only).
+const dayImg = { png: null, jpg: null }
+app.get('/og/day/:file', (req, res) => {
+  const m = /^(\d{1,5})\.(png|jpg)$/.exec(req.params.file)
   const today = dayKey()
-  const key = keyOfNumber(req.params.n)
+  const key = m && keyOfNumber(m[1])
   if (!key || key > today) return res.redirect(302, '/og-daily.png')
-  let png = dayPng?.key === key ? dayPng.png : null
-  if (!png) {
+  const ext = m[2]
+  let img = dayImg[ext]?.key === key ? dayImg[ext].img : null
+  if (!img) {
     const spec = key === today ? daily.today() : daily.getSpec(key)
     if (!spec?.board) return res.redirect(302, '/og-daily.png')
     try {
-      png = dayCard({ ...spec, number: dayNumber(key) }, { player: dailyPlayer(spec), enemy: dailyEnemy(spec) })
+      img = dayCard({ ...spec, number: dayNumber(key) }, { player: dailyPlayer(spec), enemy: dailyEnemy(spec), format: ext === 'jpg' ? 'jpeg' : 'png' })
     } catch (e) { console.error('[og] day card failed', e); return res.redirect(302, '/og-daily.png') }
-    if (key === today) dayPng = { key, png }
+    if (key === today) dayImg[ext] = { key, img }
   }
-  res.type('png').set('Cache-Control', 'public, max-age=3600').send(png)
+  res.type(ext === 'jpg' ? 'jpeg' : 'png').set('Cache-Control', 'public, max-age=3600').send(img)
 })
 // a missing hashed asset (an old tab after a deploy) is a plain 404, never
 // the SPA page cached for a year under that name

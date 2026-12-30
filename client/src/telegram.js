@@ -29,6 +29,24 @@ export function appLink(number, code) {
   return code ? `${TG_APP_URL}?startapp=${number}_${code}` : TG_APP_URL
 }
 
+// Telegram's own share sheet with a photo card + "beat my score" button
+// (server/index.js /api/tg/share → savePreparedInlineMessage). False when it
+// can't (old Telegram, server down): the caller falls back to shareToChat.
+export async function shareCard({ number, code, text }) {
+  const wa = webApp()
+  if (!IN_TELEGRAM || !wa?.shareMessage || !wa.isVersionAtLeast?.('8.0')) return false
+  try {
+    const r = await post('/api/tg/share', { init: tgInitData(), d: number, c: code ?? null, text })
+    if (!r.ok) return false
+    const { id } = await r.json()
+    if (typeof id !== 'string' || !id) return false
+    wa.shareMessage(id)
+    return true
+  } catch {
+    return false
+  }
+}
+
 // Opens Telegram's "share to chat" sheet. False when not inside Telegram.
 export function shareToChat(text, url) {
   const wa = webApp()

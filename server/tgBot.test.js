@@ -45,3 +45,34 @@ describe('telegram bot welcome', () => {
     expect(createTgBot({ env: {} })).toBeNull()
   })
 })
+
+describe('telegram share card', () => {
+  it('a result shares its score card (JPEG, busted by score) with a beat-my-score button', async () => {
+    const { shareResult } = await import('./tgBot.js')
+    const r = shareResult({ number: 31, code: 'abcdefgh', ch: { best: 118, log: 'xxw' }, text: 'Mischess #31 3/5\n🟥🟥🟩', now: 1 })
+    expect(r.type).toBe('photo')
+    expect(r.photo_url).toBe('https://mischess.com/og/c/31/abcdefgh.jpg?v=118-xxw')
+    expect(r.caption).toContain('🟥🟥🟩')
+    expect(r.reply_markup.inline_keyboard[0][0].url).toBe('https://t.me/MischessDailyBot/daily?startapp=31_abcdefgh')
+  })
+  it('without a result: the day board and a plain play button', async () => {
+    const { shareResult } = await import('./tgBot.js')
+    const r = shareResult({ number: 31, text: 'x' })
+    expect(r.photo_url).toBe('https://mischess.com/og/day/31.jpg')
+    expect(r.reply_markup.inline_keyboard[0][0].url).toBe('https://t.me/MischessDailyBot/daily')
+  })
+})
+
+describe('telegram inline mode', () => {
+  it('answers an inline query with today\'s board', async () => {
+    const calls = []
+    const bot = createTgBot({
+      env: { TG_BOT_TOKEN: 'x' }, dayNumber: () => 31,
+      fetchFn: async (url, o) => { calls.push([url.split('/').pop(), JSON.parse(o.body)]); return { ok: true } },
+    })
+    bot.handle(hookSecret('x'), { inline_query: { id: 'q1', query: '', from: { id: 5 } } })
+    expect(calls[0][0]).toBe('answerInlineQuery')
+    expect(calls[0][1].results[0].photo_url).toBe('https://mischess.com/og/day/31.jpg')
+    expect(calls[0][1].results[0].caption).toContain('Mischess Daily #31')
+  })
+})

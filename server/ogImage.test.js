@@ -35,3 +35,15 @@ describe("today's board card", () => {
     }
   })
 })
+
+describe('jpeg cards', () => {
+  it('encodes a baseline JPEG with the right size', async () => {
+    const { encodeJpeg } = await import('./jpeg.js')
+    const px = Buffer.alloc(20 * 13 * 4, 200)
+    const j = encodeJpeg({ width: 20, height: 13, px })
+    expect([j[0], j[1], j.at(-2), j.at(-1)]).toEqual([0xff, 0xd8, 0xff, 0xd9])
+    const sof = j.indexOf(Buffer.from([0xff, 0xc0]))
+    expect(j.readUInt16BE(sof + 5)).toBe(13)
+    expect(j.readUInt16BE(sof + 7)).toBe(20)
+  })
+})

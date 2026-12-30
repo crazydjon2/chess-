@@ -5,7 +5,7 @@ import { t } from '../../i18n'
 import { track } from '../../analytics'
 import { attemptEmoji } from './dailyApi'
 import { IS_PORTAL } from '../../portal'
-import { IN_TELEGRAM, appLink, shareToChat } from '../../telegram'
+import { IN_TELEGRAM, appLink, shareToChat, shareCard } from '../../telegram'
 
 export const MAX_ATTEMPTS = 5
 // The address that always opens today's challenge (App.jsx route /daily).
@@ -173,7 +173,8 @@ export function ShareButton({ info, where, className = 'ui-btn', label, icon = t
   const [copied, setCopied] = useState(false)
   async function onClick() {
     track('daily_share')
-    if (IN_TELEGRAM && shareToChat(shareLines(info), appLink(info.number, info.log ? info.code : null))) return
+    const code = info.log ? info.code : null
+    if (IN_TELEGRAM && (await shareCard({ number: info.number, code, text: shareLines(info) }) || shareToChat(shareLines(info), appLink(info.number, code)))) return
     if (await shareText(shareLines(info)) === 'copied') {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)

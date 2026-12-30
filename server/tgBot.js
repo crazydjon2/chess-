@@ -10,6 +10,8 @@ import { sendDue, remindKeyboard } from './tgRemind.js'
 const SITE = (process.env.PUBLIC_URL || 'https://mischess.com').replace(/\/$/, '')
 export const HOOK_PATH = '/tg/hook'
 export const APP_URL = `${SITE}/?portal=telegram`
+// The Mini App's t.me link (opens it from any chat, group or channel).
+export const APP_LINK = 'https://t.me/MischessDailyBot/daily'
 const PHOTO_URL = `${SITE}/og-daily.png`
 // The day's board card (index.js /og/day/:n.png); og-daily.png without a day.
 export const dayPhotoUrl = dayNo => (dayNo ? `${SITE}/og/day/${dayNo}.png` : PHOTO_URL)
@@ -61,6 +63,31 @@ export function welcomeFor(message, dayNo) {
   }
 }
 
+// The inline photo result behind a Mini App share (savePreparedInlineMessage).
+// With a result (code): its "beat my score" card; without: the day's board.
+// ?v= changes with the score, so Telegram never shows a stale cached card.
+export function shareResult({ number, code = null, ch = null, text = '', now = Date.now() }) {
+  const photo = code
+    ? `${SITE}/og/c/${number}/${code}.jpg?v=${ch?.best ?? 'x'}${ch?.log ? `-${ch.log}` : ''}`
+    : `${SITE}/og/day/${number}.jpg`
+  return {
+    type: 'photo',
+    id: `s${number}_${code ?? 'day'}_${now.toString(36)}`.slice(0, 64),
+    photo_url: photo,
+    thumbnail_url: photo,
+    photo_width: 1200,
+    photo_height: 630,
+    caption: text.replace(/\s+$/, '').slice(0, 1000),
+    reply_markup: {
+      inline_keyboard: [[code
+        ? { text: '⚔️ Beat my score', url: `${APP_LINK}?startapp=${number}_${code}` }
+        : { text: "▶️ Play today's board", url: APP_LINK }]],
+    },
+  }
+}
+
+const INVITE = dayNo => `Mischess Daily #${dayNo} 🃏\nA new chess board every day, the same for everyone. Buy your army, break the rules with cards, take the king in 5 tries.`
+
 // /stop and /remind: the reminder switch as text commands.
 const COMMAND = /^\/(stop|remind)(?:@\w+)?\s*$/
 
@@ -100,6 +127,17 @@ export function createTgBot({ env = process.env, fetchFn = globalThis.fetch, day
     api('answerCallbackQuery', { callback_query_id: cb.id, text: on ? '🔔 Reminders on' : '🔕 Reminders off. No more messages.' })
     if (cb.message?.chat?.id) api('editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: remindKeyboard(on, APP_URL) })
   }
+  // "@MischessDailyBot" typed in any chat (inline mode, /setinline in
+  // BotFather): one result, today's board with a play button.
+  function onInline(q) {
+    const dayNo = dayNumber()
+    if (!q?.id || !dayNo) return
+    api('answerInlineQuery', {
+      inline_query_id: q.id,
+      cache_time: 600,
+      results: [shareResult({ number: dayNo, text: INVITE(dayNo), now: Math.floor(now() / 600_000) })],
+    })
+  }
   function onCommand(message, cmd) {
     if (!reminders) return false
     const on = reminders.set(String(message.from.id), cmd === 'remind')
@@ -117,7 +155,7 @@ export function createTgBot({ env = process.env, fetchFn = globalThis.fetch, day
     // Point Telegram at us and set the command menu. Safe to repeat on every boot.
     setup() {
       return Promise.all([
-        api('setWebhook', { url: `${SITE}${HOOK_PATH}`, secret_token: secret, allowed_updates: ['message', 'callback_query'] }),
+        api('setWebhook', { url: `${SITE}${HOOK_PATH}`, secret_token: secret, allowed_updates: ['message', 'callback_query', 'inline_query'] }),
         api('setMyCommands', { commands: [
           { command: 'play', description: "Play today's board" },
           { command: 'stop', description: 'Turn off daily reminders' },
@@ -129,6 +167,7 @@ export function createTgBot({ env = process.env, fetchFn = globalThis.fetch, day
     handle(headerSecret, update) {
       if (headerSecret !== secret) return false
       if (update?.callback_query) { onCallback(update.callback_query); return true }
+      if (update?.inline_query) { onInline(update.inline_query); return true }
       const msg = update?.message
       if (msg?.chat?.type === 'private' && msg.from?.id && !msg.from.is_bot && typeof msg.text === 'string') {
         const cmd = COMMAND.exec(msg.text.trim())?.[1]
@@ -143,6 +182,17 @@ export function createTgBot({ env = process.env, fetchFn = globalThis.fetch, day
       if (lastSent.size > 10000) lastSent.clear()
       sendPhoto(card, dayNumber())
       return true
+    },
+    // A share card the player sends with Telegram's own share sheet
+    // (WebApp.shareMessage): the result as a photo + a button back into the
+    // app. → prepared message id, or null.
+    async prepareShare(userId, result) {
+      const r = await api('savePreparedInlineMessage', {
+        user_id: Number(userId), result,
+        allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true, allow_bot_chats: false,
+      })
+      if (!r?.ok || typeof r.json !== 'function') return null
+      try { return (await r.json())?.result?.id ?? null } catch { return null }
     },
     // Send today's due reminders (called every few minutes).
     remindTick() {

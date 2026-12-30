@@ -6,6 +6,7 @@ import { readFileSync } from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import zlib from 'zlib'
+import { encodeJpeg } from './jpeg.js'
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'og')
 
@@ -123,7 +124,8 @@ function write(card, ids, x, y, h, gap = -6) {
 }
 
 // { number, best (null = not cleared), log ('w'/'x' per attempt) } → PNG bytes
-export function challengeCard({ number, best, log }) {
+// format 'jpeg' for Telegram inline photos (they take only JPEG).
+export function challengeCard({ number, best, log }, { format = 'png' } = {}) {
   const { layout, bg } = load()
   const card = { width: bg.width, height: bg.height, px: Buffer.from(bg.px) }
   const { score, tiles, day } = layout.slots
@@ -139,7 +141,7 @@ export function challengeCard({ number, best, log }) {
     tx += g.width + 7
   }
   write(card, [...`#${number}`].map(c => `small:${c}`), Math.max(day.x, tx + 12), day.y, day.h, -8)
-  return encodePng(card)
+  return format === 'jpeg' ? encodeJpeg(card) : encodePng(card)
 }
 
 // --- today's-board card (pieces from `npm --prefix local run og:day`) ---
@@ -159,7 +161,7 @@ function loadDay() {
 // A day's spec ({ number, board: { rows, cols, blockedCells }, enemy: { placed },
 // neutral }) → PNG bytes: the starting position everyone sees, never the mines.
 // player/enemy: dailyPlayer(spec) / dailyEnemy(spec) colours.
-export function dayCard(spec, { player = 'white', enemy = 'black' } = {}) {
+export function dayCard(spec, { player = 'white', enemy = 'black', format = 'png' } = {}) {
   const { layout, glyphs, bg } = loadDay()
   const card = { width: bg.width, height: bg.height, px: Buffer.from(bg.px) }
   const { num, board: slot, rooky } = layout.slots
@@ -201,5 +203,5 @@ export function dayCard(spec, { player = 'white', enemy = 'black' } = {}) {
   }
   const rk = glyphs['rooky:think']
   if (rk) paste(card, rk, rooky.x, rooky.y)
-  return encodePng(card)
+  return format === 'jpeg' ? encodeJpeg(card) : encodePng(card)
 }
