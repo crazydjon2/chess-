@@ -5,11 +5,14 @@
 // PUBLIC_URL/tg/hook; Telegram signs each call with a secret derived from
 // the token, so nobody else can make the bot talk.
 import { createHash } from 'crypto'
+import { sendDue, remindKeyboard } from './tgRemind.js'
 
 const SITE = (process.env.PUBLIC_URL || 'https://mischess.com').replace(/\/$/, '')
 export const HOOK_PATH = '/tg/hook'
-const APP_URL = `${SITE}/?portal=telegram`
+export const APP_URL = `${SITE}/?portal=telegram`
 const PHOTO_URL = `${SITE}/og-daily.png`
+// The day's board card (index.js /og/day/:n.png); og-daily.png without a day.
+export const dayPhotoUrl = dayNo => (dayNo ? `${SITE}/og/day/${dayNo}.png` : PHOTO_URL)
 // Second row under the welcome card.
 const SOCIAL = [
   ['YouTube', 'https://www.youtube.com/@playmischess'],
@@ -45,7 +48,7 @@ export function welcomeFor(message, dayNo) {
   ].join('\n')
   return {
     chat_id: message.chat.id,
-    photo: PHOTO_URL,
+    photo: dayPhotoUrl(dayNo),
     caption,
     parse_mode: 'HTML',
     reply_markup: {
@@ -58,7 +61,10 @@ export function welcomeFor(message, dayNo) {
   }
 }
 
-export function createTgBot({ env = process.env, fetchFn = globalThis.fetch, dayNumber = () => null, now = () => Date.now() } = {}) {
+// /stop and /remind: the reminder switch as text commands.
+const COMMAND = /^\/(stop|remind)(?:@\w+)?\s*$/
+
+export function createTgBot({ env = process.env, fetchFn = globalThis.fetch, dayNumber = () => null, now = () => Date.now(), reminders = null, streakOf, playedToday } = {}) {
   const token = env.TG_BOT_TOKEN
   if (!token) return null
   const secret = hookSecret(token)
@@ -67,9 +73,42 @@ export function createTgBot({ env = process.env, fetchFn = globalThis.fetch, day
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   }).then(async r => {
-    if (r?.ok === false) console.error(`[tg] ${method}: HTTP ${r.status} ${(await r.text().catch(() => '')).slice(0, 200)}`)
+    if (r?.ok === false && r.status !== 403) console.error(`[tg] ${method}: HTTP ${r.status} ${(await r.text().catch(() => '')).slice(0, 200)}`)
     return r
   }).catch(e => console.error(`[tg] ${method}:`, e?.message ?? e))
+
+  // Telegram fetches the day's card from our URL once; after that every
+  // message reuses its file_id, so the server draws/serves it once a day.
+  let photoId = null // { dayNo, id }
+  const photoFor = dayNo => (photoId?.dayNo === dayNo ? photoId.id : dayPhotoUrl(dayNo))
+  async function sendPhoto(body, dayNo) {
+    const r = await api('sendPhoto', { ...body, photo: photoFor(dayNo) })
+    if (r?.ok && photoId?.dayNo !== dayNo && typeof r.json === 'function') {
+      try {
+        const id = (await r.clone().json())?.result?.photo?.at(-1)?.file_id
+        if (id) photoId = { dayNo, id }
+      } catch { /* keep using the URL */ }
+    }
+    return r
+  }
+
+  // Reminder switch pressed under a reminder: flip it and swap the button.
+  function onCallback(cb) {
+    const m = /^rm:(on|off)$/.exec(cb?.data ?? '')
+    if (!m || !reminders || !cb.from?.id) return
+    const on = reminders.set(String(cb.from.id), m[1] === 'on')
+    api('answerCallbackQuery', { callback_query_id: cb.id, text: on ? '🔔 Reminders on' : '🔕 Reminders off. No more messages.' })
+    if (cb.message?.chat?.id) api('editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: remindKeyboard(on, APP_URL) })
+  }
+  function onCommand(message, cmd) {
+    if (!reminders) return false
+    const on = reminders.set(String(message.from.id), cmd === 'remind')
+    api('sendMessage', {
+      chat_id: message.chat.id,
+      text: on ? '🔔 Reminders on: one message a day when a new board drops. /stop turns them off.' : '🔕 Reminders off. Send /remind to turn them back on.',
+    })
+    return true
+  }
 
   // One card per chat per 5 s: someone mashing keys gets one answer.
   const lastSent = new Map()
@@ -78,21 +117,42 @@ export function createTgBot({ env = process.env, fetchFn = globalThis.fetch, day
     // Point Telegram at us and set the command menu. Safe to repeat on every boot.
     setup() {
       return Promise.all([
-        api('setWebhook', { url: `${SITE}${HOOK_PATH}`, secret_token: secret, allowed_updates: ['message'] }),
-        api('setMyCommands', { commands: [{ command: 'play', description: "Play today's board" }] }),
+        api('setWebhook', { url: `${SITE}${HOOK_PATH}`, secret_token: secret, allowed_updates: ['message', 'callback_query'] }),
+        api('setMyCommands', { commands: [
+          { command: 'play', description: "Play today's board" },
+          { command: 'stop', description: 'Turn off daily reminders' },
+          { command: 'remind', description: 'Turn daily reminders back on' },
+        ] }),
       ])
     },
     // Express handler body: (header secret, parsed update) → whether it was accepted.
     handle(headerSecret, update) {
       if (headerSecret !== secret) return false
-      const card = welcomeFor(update?.message, dayNumber())
+      if (update?.callback_query) { onCallback(update.callback_query); return true }
+      const msg = update?.message
+      if (msg?.chat?.type === 'private' && msg.from?.id && !msg.from.is_bot && typeof msg.text === 'string') {
+        const cmd = COMMAND.exec(msg.text.trim())?.[1]
+        if (cmd && onCommand(msg, cmd)) return true
+        if (/^\/start\b/.test(msg.text.trim())) reminders?.started(String(msg.from.id))
+      }
+      const card = welcomeFor(msg, dayNumber())
       if (!card) return true
       const t = now()
       if (t - (lastSent.get(card.chat_id) ?? -Infinity) < 5000) return true
       lastSent.set(card.chat_id, t)
       if (lastSent.size > 10000) lastSent.clear()
-      api('sendPhoto', card)
+      sendPhoto(card, dayNumber())
       return true
+    },
+    // Send today's due reminders (called every few minutes).
+    remindTick() {
+      if (!reminders) return Promise.resolve(0)
+      const dayNo = dayNumber()
+      if (!dayNo) return Promise.resolve(0)
+      return sendDue({
+        reminders, dayNo, streakOf, playedToday, appUrl: APP_URL, t: now(),
+        send: body => sendPhoto(body, dayNo).then(r => r?.status),
+      })
     },
   }
 }

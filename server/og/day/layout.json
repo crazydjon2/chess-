@@ -1,0 +1,343 @@
+{
+  "size": [
+    1200,
+    630
+  ],
+  "slots": {
+    "num": {
+      "x": 60,
+      "y": 237,
+      "w": 600,
+      "h": 84
+    },
+    "board": {
+      "x": 700,
+      "y": 110,
+      "w": 360,
+      "h": 420
+    },
+    "rooky": {
+      "x": 1012,
+      "y": 392,
+      "w": 190,
+      "h": 238
+    }
+  },
+  "glyphs": {
+    "mid:#": {
+      "file": "mid-hash.png",
+      "w": 78,
+      "h": 94
+    },
+    "mid:0": {
+      "file": "mid-0.png",
+      "w": 71,
+      "h": 94
+    },
+    "mid:1": {
+      "file": "mid-1.png",
+      "w": 71,
+      "h": 94
+    },
+    "mid:2": {
+      "file": "mid-2.png",
+      "w": 71,
+      "h": 94
+    },
+    "mid:3": {
+      "file": "mid-3.png",
+      "w": 71,
+      "h": 94
+    },
+    "mid:4": {
+      "file": "mid-4.png",
+      "w": 71,
+      "h": 94
+    },
+    "mid:5": {
+      "file": "mid-5.png",
+      "w": 71,
+      "h": 94
+    },
+    "mid:6": {
+      "file": "mid-6.png",
+      "w": 71,
+      "h": 94
+    },
+    "mid:7": {
+      "file": "mid-7.png",
+      "w": 71,
+      "h": 94
+    },
+    "mid:8": {
+      "file": "mid-8.png",
+      "w": 71,
+      "h": 94
+    },
+    "mid:9": {
+      "file": "mid-9.png",
+      "w": 71,
+      "h": 94
+    },
+    "t58:light": {
+      "file": "t58-light.png",
+      "w": 58,
+      "h": 70
+    },
+    "t58:dark": {
+      "file": "t58-dark.png",
+      "w": 58,
+      "h": 70
+    },
+    "t58:light-home": {
+      "file": "t58-light-home.png",
+      "w": 58,
+      "h": 70
+    },
+    "t58:dark-home": {
+      "file": "t58-dark-home.png",
+      "w": 58,
+      "h": 70
+    },
+    "p58:white-king": {
+      "file": "p58-white-king.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:white-queen": {
+      "file": "p58-white-queen.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:white-rook": {
+      "file": "p58-white-rook.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:white-bishop": {
+      "file": "p58-white-bishop.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:white-knight": {
+      "file": "p58-white-knight.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:white-pawn": {
+      "file": "p58-white-pawn.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:black-king": {
+      "file": "p58-black-king.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:black-queen": {
+      "file": "p58-black-queen.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:black-rook": {
+      "file": "p58-black-rook.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:black-bishop": {
+      "file": "p58-black-bishop.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:black-knight": {
+      "file": "p58-black-knight.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:black-pawn": {
+      "file": "p58-black-pawn.png",
+      "w": 58,
+      "h": 66
+    },
+    "p58:neutral-barricade": {
+      "file": "p58-neutral-barricade.png",
+      "w": 58,
+      "h": 66
+    },
+    "t50:light": {
+      "file": "t50-light.png",
+      "w": 50,
+      "h": 62
+    },
+    "t50:dark": {
+      "file": "t50-dark.png",
+      "w": 50,
+      "h": 62
+    },
+    "t50:light-home": {
+      "file": "t50-light-home.png",
+      "w": 50,
+      "h": 62
+    },
+    "t50:dark-home": {
+      "file": "t50-dark-home.png",
+      "w": 50,
+      "h": 62
+    },
+    "p50:white-king": {
+      "file": "p50-white-king.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:white-queen": {
+      "file": "p50-white-queen.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:white-rook": {
+      "file": "p50-white-rook.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:white-bishop": {
+      "file": "p50-white-bishop.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:white-knight": {
+      "file": "p50-white-knight.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:white-pawn": {
+      "file": "p50-white-pawn.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:black-king": {
+      "file": "p50-black-king.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:black-queen": {
+      "file": "p50-black-queen.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:black-rook": {
+      "file": "p50-black-rook.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:black-bishop": {
+      "file": "p50-black-bishop.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:black-knight": {
+      "file": "p50-black-knight.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:black-pawn": {
+      "file": "p50-black-pawn.png",
+      "w": 50,
+      "h": 58
+    },
+    "p50:neutral-barricade": {
+      "file": "p50-neutral-barricade.png",
+      "w": 50,
+      "h": 58
+    },
+    "t44:light": {
+      "file": "t44-light.png",
+      "w": 44,
+      "h": 56
+    },
+    "t44:dark": {
+      "file": "t44-dark.png",
+      "w": 44,
+      "h": 56
+    },
+    "t44:light-home": {
+      "file": "t44-light-home.png",
+      "w": 44,
+      "h": 56
+    },
+    "t44:dark-home": {
+      "file": "t44-dark-home.png",
+      "w": 44,
+      "h": 56
+    },
+    "p44:white-king": {
+      "file": "p44-white-king.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:white-queen": {
+      "file": "p44-white-queen.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:white-rook": {
+      "file": "p44-white-rook.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:white-bishop": {
+      "file": "p44-white-bishop.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:white-knight": {
+      "file": "p44-white-knight.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:white-pawn": {
+      "file": "p44-white-pawn.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:black-king": {
+      "file": "p44-black-king.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:black-queen": {
+      "file": "p44-black-queen.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:black-rook": {
+      "file": "p44-black-rook.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:black-bishop": {
+      "file": "p44-black-bishop.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:black-knight": {
+      "file": "p44-black-knight.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:black-pawn": {
+      "file": "p44-black-pawn.png",
+      "w": 44,
+      "h": 52
+    },
+    "p44:neutral-barricade": {
+      "file": "p44-neutral-barricade.png",
+      "w": 44,
+      "h": 52
+    },
+    "rooky:think": {
+      "file": "rooky-think.png",
+      "w": 190,
+      "h": 238
+    }
+  }
+}

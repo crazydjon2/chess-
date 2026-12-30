@@ -544,6 +544,8 @@ export default {
   'daily.more': "Подробно",
   'daily.nearYou': "Рядом с тобой",
   'daily.newBoardIn': "новая доска через",
+  'daily.remindOn': "Напоминания включены",
+  'daily.remindOff': "Напоминания выключены",
   'daily.newIn': "новая через",
   'daily.nextUp': "+{n} — и ты {rank}-й",
   'daily.nextUpShort': "+{n} до {rank}-го",

@@ -9,8 +9,8 @@ export function dailyMeta(number) {
     title,
     description: 'Today’s chess puzzle: one enemy army, the same for everyone, 5 tries to beat it. Cards bend the rules. New board every day, free in your browser.',
     url: `${SITE}/daily`,
-    image: `${SITE}/og-daily.png`,
-    alt: 'Today’s board is up: a tilted chess board with a hidden card, Rooky the rook asks: your move?',
+    image: `${SITE}/og/day/${number}.png`, // that day's starting board (ogImage.js dayCard)
+    alt: `Mischess daily #${number}: today’s starting board, Rooky the rook asks: your move?`,
   }
 }
 

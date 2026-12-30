@@ -124,6 +124,11 @@
 .hm-day.phone .hm-day-body { flex-direction: column; align-items: center; }
 .hm-head-clock { white-space: nowrap; }
 .hm-head-clock .hm-hg { vertical-align: -2px; margin-right: 3px; }
+/* Telegram reminder bell (RemindBell) */
+.hm-head-right { display: flex; align-items: center; gap: 8px; }
+.hm-bell { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: 6px; padding: 0; vertical-align: middle; border: 0; border-radius: 50%; cursor: pointer; color: var(--c-text-dim); background: var(--c-inset); box-shadow: inset 0 0 0 2px var(--c-panel-depth); }
+.hm-bell.on { color: var(--c-on-accent); background: var(--c-accent); box-shadow: inset 0 0 0 2px var(--c-accent-rim), 0 2px 0 var(--c-panel-depth); }
+.hm-bell:active { transform: translateY(1px); }
 .hm-day .dl-dhead .hm-head-clock .hm-timer.inline { color: inherit; font-weight: 800; }
 .hm-day.phone .hm-day-side { align-self: stretch; }
 .hm-day.phone .dl-cc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 40px; }

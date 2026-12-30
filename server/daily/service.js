@@ -375,5 +375,6 @@ export function createDailyService({ db = null, build = null, log = console.log,
     return { day: key, number: dayNumber(key), name: row.name || null, best: row.best ?? null, log: attemptLog(row).replace(/n/g, '') }
   }
 
-  return { ensure, ensureAhead, today, record, start, abandon, attemptsUsed, canStart, board, stats, history, challenge, getSpec: store.getSpec }
+  const streak = (vid, today) => (vid ? streakOf(store.daysWon(vid), today) : 0)
+  return { ensure, ensureAhead, today, record, start, abandon, attemptsUsed, canStart, board, stats, history, challenge, streak, getSpec: store.getSpec }
 }

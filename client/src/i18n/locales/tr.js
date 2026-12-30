@@ -542,6 +542,8 @@ export default {
   'daily.more': "Ayrıntılar",
   'daily.nearYou': "Çevrende",
   'daily.newBoardIn': "yeni tahta",
+  'daily.remindOn': "Hatırlatıcılar açık",
+  'daily.remindOff': "Hatırlatıcılar kapalı",
   'daily.newIn': "yenisi",
   'daily.nextUp': "+{n} ile #{rank} olursun",
   'daily.nextUpShort': "#{rank} için +{n}",

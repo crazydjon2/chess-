@@ -542,6 +542,8 @@ export default {
   'daily.more': "Détails",
   'daily.nearYou': "Autour de toi",
   'daily.newBoardIn': "nouveau plateau dans",
+  'daily.remindOn': "Rappels activés",
+  'daily.remindOff': "Rappels désactivés",
   'daily.newIn': "suivant dans",
   'daily.nextUp': "+{n} et tu es #{rank}",
   'daily.nextUpShort': "+{n} pour #{rank}",

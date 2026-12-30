@@ -17,9 +17,9 @@ import {
 } from './rooms.js'
 import { createBotRoom, createDailyRoom, onRoomUpdate } from './bot.js'
 import { createDailyService } from './daily/service.js'
-import { dayKey, dayNumber, msToNextDay, DAILY_EPOCH, dailyPlayer } from '../client/src/game/daily.js'
+import { dayKey, dayNumber, msToNextDay, DAILY_EPOCH, dailyPlayer, dailyEnemy } from '../client/src/game/daily.js'
 import { dailyMeta, challengeMeta, withMeta } from './ogMeta.js'
-import { challengeCard } from './ogImage.js'
+import { challengeCard, dayCard } from './ogImage.js'
 import { dayPage, daysPage, sitemap } from './dayPages.js'
 import { readFileSync } from 'fs'
 import { openStatsDb, createRoundRecorder, DEFAULT_DB, BALANCE_VERSION } from './stats.js'
@@ -28,7 +28,8 @@ import { createFeedback } from './feedback.js'
 import { mountAdmin } from './admin.js'
 import { notifyEnabled, notifyAdmins, searchMessage } from './notify.js'
 import { createTgBot, HOOK_PATH } from './tgBot.js'
-import { verifyInitData, createTgLinks } from './tgAuth.js'
+import { verifyInitData, verifyInitUser, createTgLinks } from './tgAuth.js'
+import { createReminders } from './tgRemind.js'
 
 setBotHook(onRoomUpdate)
 
@@ -219,13 +220,27 @@ app.get('/api/daily', (req, res) => {
   })
 })
 
-// Telegram bot welcome card (tgBot.js); off without TG_BOT_TOKEN.
-const tgBot = createTgBot({ dayNumber: () => dayNumber(dayKey()) })
+// Telegram bot welcome card (tgBot.js) and daily reminders (tgRemind.js); off without TG_BOT_TOKEN.
+const tgReminders = statsDb && process.env.TG_BOT_TOKEN ? createReminders(statsDb) : null
+const tgBot = createTgBot({
+  dayNumber: () => dayNumber(dayKey()),
+  reminders: tgReminders,
+  streakOf: (vid, today) => daily.streak(vid, today),
+  playedToday: (vid, today) => daily.attemptsUsed(today, vid) > 0,
+})
 if (tgBot) {
   app.post(HOOK_PATH, express.json({ limit: '64kb' }), (req, res) => {
     res.status(tgBot.handle(req.get('x-telegram-bot-api-secret-token'), req.body) ? 200 : 401).end()
   })
   tgBot.setup()
+  if (tgReminders) {
+    let busy = false
+    setInterval(() => {
+      if (busy) return
+      busy = true
+      tgBot.remindTick().catch(e => console.error('[tg] reminders:', e?.message ?? e)).finally(() => { busy = false })
+    }, 5 * 60_000).unref()
+  }
 }
 // Mini App: one player per Telegram account across devices (tgAuth.js).
 const tgLinks = statsDb && process.env.TG_BOT_TOKEN ? createTgLinks(statsDb) : null
@@ -237,6 +252,24 @@ app.post('/api/tg/vid', textBody('8kb'), (req, res) => {
   const tgId = verifyInitData(b?.init, process.env.TG_BOT_TOKEN)
   if (!tgId || !isVid(b?.vid)) return res.status(400).json({ error: 'err.badRequest' })
   res.json({ vid: tgLinks.link(tgId, b.vid) })
+})
+// Every Mini App launch: remember the player for reminders → whether they're on.
+app.post('/api/tg/hello', textBody('8kb'), (req, res) => {
+  if (!tgReminders) return res.status(503).json({ error: 'err.server' })
+  if (!tgLimit(req.ip)) return res.status(429).json({ error: 'err.tooMany' })
+  const b = parseJson(req.body)
+  const u = verifyInitUser(b?.init, process.env.TG_BOT_TOKEN)
+  if (!u) return res.status(400).json({ error: 'err.badRequest' })
+  res.json({ remind: tgReminders.seen(u.id, { vid: isVid(b?.vid) ? b.vid : null, canWrite: u.canWrite }) })
+})
+// The bell in the app: reminders on/off.
+app.post('/api/tg/remind', textBody('8kb'), (req, res) => {
+  if (!tgReminders) return res.status(503).json({ error: 'err.server' })
+  if (!tgLimit(req.ip)) return res.status(429).json({ error: 'err.tooMany' })
+  const b = parseJson(req.body)
+  const u = verifyInitUser(b?.init, process.env.TG_BOT_TOKEN)
+  if (!u || typeof b?.on !== 'boolean') return res.status(400).json({ error: 'err.badRequest' })
+  res.json({ remind: tgReminders.set(u.id, b.on) })
 })
 
 const feedbackLimit = rateLimiter(5, 10 * 60_000)
@@ -276,6 +309,25 @@ app.get('/og/c/:n/:code.png', (req, res) => {
     if (cardCache.size > 300) cardCache.delete(cardCache.keys().next().value)
   }
   res.type('png').set('Cache-Control', 'public, max-age=600').send(png)
+})
+// The day's starting board as a card (link previews, bot messages). Only
+// today's is kept, in memory; an old day is drawn on request and forgotten.
+// Never a future day: that would spoil tomorrow's board.
+let dayPng = null
+app.get('/og/day/:n.png', (req, res) => {
+  const today = dayKey()
+  const key = keyOfNumber(req.params.n)
+  if (!key || key > today) return res.redirect(302, '/og-daily.png')
+  let png = dayPng?.key === key ? dayPng.png : null
+  if (!png) {
+    const spec = key === today ? daily.today() : daily.getSpec(key)
+    if (!spec?.board) return res.redirect(302, '/og-daily.png')
+    try {
+      png = dayCard({ ...spec, number: dayNumber(key) }, { player: dailyPlayer(spec), enemy: dailyEnemy(spec) })
+    } catch (e) { console.error('[og] day card failed', e); return res.redirect(302, '/og-daily.png') }
+    if (key === today) dayPng = { key, png }
+  }
+  res.type('png').set('Cache-Control', 'public, max-age=3600').send(png)
 })
 // a missing hashed asset (an old tab after a deploy) is a plain 404, never
 // the SPA page cached for a year under that name

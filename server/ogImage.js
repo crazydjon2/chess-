@@ -141,3 +141,65 @@ export function challengeCard({ number, best, log }) {
   write(card, [...`#${number}`].map(c => `small:${c}`), Math.max(day.x, tx + 12), day.y, day.h, -8)
   return encodePng(card)
 }
+
+// --- today's-board card (pieces from `npm --prefix local run og:day`) ---
+
+const DAY_DIR = path.join(DIR, 'day')
+const TILE_SIDE = 12 // the tile's 3D edge below it (og-quiz.css .dp-tile)
+let dayAssets = null
+function loadDay() {
+  if (dayAssets) return dayAssets
+  const layout = JSON.parse(readFileSync(path.join(DAY_DIR, 'layout.json'), 'utf8'))
+  const glyphs = {}
+  for (const [id, g] of Object.entries(layout.glyphs)) glyphs[id] = decodePng(readFileSync(path.join(DAY_DIR, g.file)))
+  dayAssets = { layout, glyphs, bg: decodePng(readFileSync(path.join(DAY_DIR, 'day.png'))) }
+  return dayAssets
+}
+
+// A day's spec ({ number, board: { rows, cols, blockedCells }, enemy: { placed },
+// neutral }) → PNG bytes: the starting position everyone sees, never the mines.
+// player/enemy: dailyPlayer(spec) / dailyEnemy(spec) colours.
+export function dayCard(spec, { player = 'white', enemy = 'black' } = {}) {
+  const { layout, glyphs, bg } = loadDay()
+  const card = { width: bg.width, height: bg.height, px: Buffer.from(bg.px) }
+  const { num, board: slot, rooky } = layout.slots
+  let x = num.x
+  for (const c of `#${spec.number}`) {
+    const g = glyphs[`mid:${c}`]
+    if (!g) continue
+    paste(card, g, x, num.y + Math.round((num.h - g.height) / 2))
+    x += g.width - 8
+  }
+
+  const { rows, cols, blockedCells = [] } = spec.board
+  const n = Math.max(rows, cols)
+  const cell = n <= 6 ? 58 : n === 7 ? 50 : 44
+  const black = player === 'black'
+  const blocked = new Set(blockedCells)
+  const stones = new Set(spec.neutral ?? [])
+  const placed = spec.enemy?.placed ?? {}
+  const x0 = slot.x + Math.round((slot.w - cols * cell) / 2)
+  const y0 = slot.y + Math.round((slot.h - rows * cell - TILE_SIDE) / 2)
+  const squares = [] // top row first, so each row's edge hides under the next
+  for (let i = 0; i < rows; i++) {
+    const rank = black ? i + 1 : rows - i
+    for (let j = 0; j < cols; j++) {
+      const c = black ? cols - 1 - j : j
+      squares.push({ sq: String.fromCharCode(97 + c) + rank, rank, c, x: x0 + j * cell, y: y0 + i * cell })
+    }
+  }
+  for (const s of squares) {
+    if (blocked.has(s.sq)) continue
+    const home = black ? s.rank > rows - 2 : s.rank <= 2
+    const g = glyphs[`t${cell}:${(s.rank + s.c) % 2 ? 'dark' : 'light'}${home ? '-home' : ''}`]
+    if (g) paste(card, g, s.x, s.y)
+  }
+  for (const s of squares) {
+    const id = placed[s.sq] ? `p${cell}:${enemy}-${placed[s.sq]}` : stones.has(s.sq) ? `p${cell}:neutral-barricade` : null
+    const g = id && glyphs[id]
+    if (g) paste(card, g, s.x, s.y - 6)
+  }
+  const rk = glyphs['rooky:think']
+  if (rk) paste(card, rk, rooky.x, rooky.y)
+  return encodePng(card)
+}

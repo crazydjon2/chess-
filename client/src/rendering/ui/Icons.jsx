@@ -87,3 +87,13 @@ export function IconTrophy({ size = 44 }) {
 export function IconCrown({ size = 30 }) {
   return <svg className="ic ic-crown" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z" /></svg>
 }
+// Bell: daily reminders on; crossed out when off.
+export function IconBell({ size = 18, off = false }) {
+  return (
+    <svg className="ic ic-bell" width={size} height={size} viewBox="0 0 24 24" {...base} strokeWidth="2.6" aria-hidden="true">
+      <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+      <path d="M10 21h4" />
+      {off && <path d="M4 4l16 16" />}
+    </svg>
+  )
+}

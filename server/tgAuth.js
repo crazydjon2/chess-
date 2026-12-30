@@ -10,6 +10,11 @@ const MAX_AGE_S = 30 * 86400
 
 // initData query string → Telegram user id (string), or null if forged/stale.
 export function verifyInitData(init, token, nowMs = Date.now()) {
+  return verifyInitUser(init, token, nowMs)?.id ?? null
+}
+
+// Same check → { id, canWrite } (canWrite: the bot may message them).
+export function verifyInitUser(init, token, nowMs = Date.now()) {
   if (typeof init !== 'string' || !init || init.length > 4096 || !token) return null
   let params
   try { params = new URLSearchParams(init) } catch { return null }
@@ -23,8 +28,9 @@ export function verifyInitData(init, token, nowMs = Date.now()) {
   const authDate = Number(params.get('auth_date'))
   if (!Number.isFinite(authDate) || nowMs / 1000 - authDate > MAX_AGE_S) return null
   try {
-    const id = JSON.parse(params.get('user') ?? 'null')?.id
-    return Number.isSafeInteger(id) && id > 0 ? String(id) : null
+    const user = JSON.parse(params.get('user') ?? 'null')
+    const id = user?.id
+    return Number.isSafeInteger(id) && id > 0 ? { id: String(id), canWrite: user.allows_write_to_pm === true } : null
   } catch { return null }
 }
 

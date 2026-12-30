@@ -50,25 +50,71 @@ function setup(wa) {
   } catch { /* an old Telegram client: the game still runs */ }
 }
 
+// analytics/serverUrl touch window at import: loaded lazily (node tests import this file)
+const deps = () => Promise.all([import('./analytics'), import('./net/serverUrl')])
+const post = async (path, body) => {
+  const [, { API_BASE }] = await deps()
+  return fetch(`${API_BASE}${path}`, { method: 'POST', body: JSON.stringify(body) })
+}
+
 // First launch on this device: ask the server which visitor id this
 // Telegram account plays under (server/tgAuth.js); another device's → switch.
+// True when the page is reloading into the other id.
 async function linkIdentity() {
   const init = tgInitData(), id = tgUserId(init)
-  if (!id || localStorage.getItem(tgLinkKey(id))) return
+  if (!id || localStorage.getItem(tgLinkKey(id))) return false
   try {
-    const [{ visitorId }, { API_BASE }] = await Promise.all([import('./analytics'), import('./net/serverUrl')])
-    const r = await fetch(`${API_BASE}/api/tg/vid`, { method: 'POST', body: JSON.stringify({ init, vid: visitorId }) })
-    if (!r.ok) return
+    const [{ visitorId }] = await deps()
+    const r = await post('/api/tg/vid', { init, vid: visitorId })
+    if (!r.ok) return false
     const { vid } = await r.json()
-    if (typeof vid !== 'string' || !/^[a-z0-9]{8,32}$/.test(vid)) return
+    if (typeof vid !== 'string' || !/^[a-z0-9]{8,32}$/.test(vid)) return false
     localStorage.setItem(tgLinkKey(id), vid)
-    if (vid !== visitorId) location.reload()
+    if (vid !== visitorId) { location.reload(); return true }
   } catch { /* offline or storage blocked: try again next launch */ }
+  return false
+}
+
+// Daily reminders from the bot (server/tgRemind.js): null until the server
+// answers, then on/off. On by default when Telegram lets the bot write.
+let remind = null
+const remindSubs = new Set()
+const setRemind = v => { remind = v; remindSubs.forEach(f => f()) }
+export const getRemind = () => remind
+export const subscribeRemind = f => { remindSubs.add(f); return () => remindSubs.delete(f) }
+
+async function hello() {
+  const init = tgInitData()
+  if (!tgUserId(init)) return
+  try {
+    const [{ visitorId }] = await deps()
+    const r = await post('/api/tg/hello', { init, vid: visitorId })
+    if (r.ok) setRemind((await r.json()).remind === true)
+  } catch { /* no bell this time */ }
+}
+
+// Turning on first asks Telegram for permission to write (no popup if already given).
+const askWrite = () => new Promise(res => {
+  const wa = webApp()
+  if (!wa?.requestWriteAccess) return res(true)
+  try { wa.requestWriteAccess(ok => res(!!ok)) } catch { res(true) }
+})
+
+export async function toggleRemind() {
+  if (remind == null) return
+  const on = !remind
+  if (on && !(await askWrite())) return
+  setRemind(on)
+  try {
+    const r = await post('/api/tg/remind', { init: tgInitData(), on })
+    if (r.ok) setRemind((await r.json()).remind === true)
+    else setRemind(!on)
+  } catch { setRemind(!on) }
 }
 
 export function initTelegram() {
   if (!IN_TELEGRAM) return
-  linkIdentity()
+  linkIdentity().then(reloading => { if (!reloading) hello() })
   if (webApp()) { setup(webApp()); return }
   const s = document.createElement('script')
   s.src = SDK_URL

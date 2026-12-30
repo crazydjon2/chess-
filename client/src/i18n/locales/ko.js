@@ -542,6 +542,8 @@ export default {
   'daily.more': "자세히",
   'daily.nearYou': "내 주변",
   'daily.newBoardIn': "새 보드까지",
+  'daily.remindOn': "알림 켜짐",
+  'daily.remindOff': "알림 꺼짐",
   'daily.newIn': "다음까지",
   'daily.nextUp': "+{n}이면 {rank}위",
   'daily.nextUpShort': "{rank}위까지 +{n}",
